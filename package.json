@@ -1,6 +1,6 @@
 {
   "name": "@e-xode/vue-ssr",
-  "version": "5.6.0",
+  "version": "5.6.1",
   "description": "Production-ready Vue 3 + Express 5 SSR starter kit: email-code authentication, admin panel, i18n (EN/FR), Vuetify 4, MongoDB and Docker",
   "homepage": "https://vue-ssr.e-xode.net",
   "repository": {
