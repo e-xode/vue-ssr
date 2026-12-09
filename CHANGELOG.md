@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.6.1
+
+### Security
+
+- **Runtime dependency advisories closed.** The lockfile moves `cross-spawn` to 7.1.2 (critical and high command and argument injection advisories), `vue-i18n` and its `@intlify` packages to 11.4.27 (translation HTML sanitizer bypasses), `mongodb` to 7.10.0 (SRV validation and reply-timeout advisories) and `ws` to 8.23.1. Only the lockfile changes: no `package.json` range moves, and the Docker image installs exactly this tree with `npm ci`.
+
 ## 5.6.0
 
 ### Security
