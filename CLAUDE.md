@@ -119,7 +119,7 @@ never add it to `required_status_checks`. The PR gate is `deps-review`. Call `np
 | `build` | `npm run build` |
 | `full` | `npm run validate` (always the whole repo: lint:check serially, then format:check + build + test:run in parallel; never add `--changed`, which checks dirty files only and passes on a clean tree) |
 | `publish` | tag push `v*` → `npm-publish.yml` (npm, irreversible) + `docker-build.yml` (GHCR image) |
-| `server` | vps671607 |
+| `server` | vps703361 |
 | `container` | `e-xode.vue-ssr` (port 3002, behind `e-xode.proxy`) |
 | `deploy` | `cd /home/e-xode.vue-ssr && ./deploy.sh` (symlink → `e-xode/ops`) — run by ops, never by the project agent |
 | `smoke` | `curl -sf https://vue-ssr.e-xode.net/` → 200 |
