@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+
+- **Critical Vite advisory closed.** The lockfile moves `vite` from 8.3.5 to 8.4.5 (GHSA-p4f5-76q4-ffq7: a network-exposed development server permits remote code execution), with its build chain (`rolldown` 1.5.1, `postcss` 8.5.35) and `semver` 7.8.6. Only the lockfile changes: no `package.json` range moves. A fork refreshes its own lockfile to get the fix.
+
 ## 5.6.1
 
 ### Security
