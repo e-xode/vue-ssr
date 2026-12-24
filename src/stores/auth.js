@@ -123,11 +123,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function resendCode({ email, locale }) {
+  async function resendCode({ email, locale, purpose }) {
     try {
       await apiFetch('/api/auth/resend-code', {
         method: 'POST',
-        body: JSON.stringify({ email, locale }),
+        body: JSON.stringify({ email, locale, purpose }),
       });
       return { status: 'success' };
     } catch (e) {

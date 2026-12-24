@@ -1,5 +1,31 @@
 # Changelog
 
+## 5.7.0
+
+### Security
+
+- **Each code flow has its own code and lock.** Sign-in, password reset and email change no longer
+  share a code slot or a failure counter, so failures in one flow do not lock another. ⚠️ Reset
+  codes pending during the upgrade stop working; users request a new one. A fork that added a code
+  purpose adds it to `CODE_FIELDS`, and `createSecurityCode`, `hasPendingCode`, `claimCodeAttempt`,
+  `checkSubmittedCode`, `resendWaitSeconds`, `isCodeLocked` and `recordCodeFailure` take the purpose.
+- **A login code is tied to the browser that gave the password.** ⚠️ `verify-code` requires the
+  session cookie set by `signin` or `signup`; finishing a sign-in on another device no longer works.
+  The pending sign-in expires after 30 minutes and is revoked with the account's sessions. "Resend"
+  on the verification page then answers `error.auth.signInAgain` (`resend-code` accepts
+  `purpose: "login"`).
+- **A successful sign-in or a password change discards the pending codes** of the account.
+- **Changing the email address requires the current password**, and the previous address receives a
+  notice. ⚠️ `POST /api/auth/change-email` now requires `currentPassword`.
+- **`reset-password` answers one error for every code failure** (`error.auth.invalidResetRequest`),
+  and a password-reset resend during the cooldown answers `code_sent`.
+- **An unsupported `locale` falls back to English** instead of failing the request.
+- **The `localhost` origin is accepted only outside production.**
+- **`ignoreUndefined` is off again.** It removed undefined keys from filters, so
+  `{ email: undefined }` became `{}` and matched every document. No query of the kit could receive
+  an undefined value. ⚠️ In a fork, an undefined value in `$set` or an insert is now stored as
+  `null`.
+
 ## 5.6.2
 
 ### Security
@@ -175,8 +201,8 @@
 - **First page view counted once in Google Analytics**, with the consent default set before `config`.
 - **Missing translations:** twelve API error keys and seven page meta keys were absent from both
   locales and showed as raw key paths.
-- **MongoDB `ignoreUndefined`** so a filter such as `{ email: undefined }` can never match every
-  document; `MONGO_TYPE` defaults to `mongodb`.
+- **MongoDB `ignoreUndefined`** was enabled (this removed the key from the filter instead of
+  protecting it; reverted in a later release); `MONGO_TYPE` defaults to `mongodb`.
 - Rendered HTML containing `$&` or `$'` was altered by the template fill, graceful shutdown could run
   twice and closed MongoDB before in-flight requests ended, and Vuetify built-in texts stayed English
   on `/fr`.

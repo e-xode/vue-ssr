@@ -7,7 +7,7 @@ import AuthShell from '@/components/AuthShell.vue';
 
 const { t } = useI18n();
 const { translateError } = useApiError();
-const { localePath } = useLocalePath();
+const { locale, localePath } = useLocalePath();
 
 const email = ref('');
 const isSubmitting = ref(false);
@@ -23,7 +23,7 @@ async function handleSubmit() {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.value }),
+      body: JSON.stringify({ email: email.value, locale: locale.value }),
     });
 
     if (response.ok) {

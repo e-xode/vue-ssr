@@ -32,6 +32,18 @@ export const emailTemplates = {
         ignore: `If you did not request this change, please ignore this email and your email address will remain unchanged.`,
       }),
   },
+  emailChanged: {
+    subject: `Your ${appName} email address was changed`,
+    html: () =>
+      renderEmail({
+        rights,
+        content: `
+      <p>Hello,</p>
+      <p>The email address of your account has been changed.</p>
+      <p style="margin-top:20px;">If you did not make this change, please contact us.</p>
+    `,
+      }),
+  },
   resetPassword: {
     subject: `Reset your ${appName} password`,
     html: (code) =>

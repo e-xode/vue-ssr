@@ -6,6 +6,7 @@ import {
   isDevMailMode,
   verifyCode,
 } from '#src/shared/email';
+import { emailTemplates } from '#src/translate/emails/en.js';
 
 function loggedLines() {
   return vi.mocked(console.log).mock.calls.map(([line]) => line);
@@ -56,6 +57,24 @@ describe('shared/email.js development transport', () => {
       true
     );
   });
+
+  it.each(['constructor', '__proto__', 'de'])(
+    'falls back to the English templates for the locale %s',
+    async (locale) => {
+      const sendMail = vi.fn().mockResolvedValue({});
+      vi.doMock('nodemailer', () => ({ default: { createTransport: () => ({ sendMail }) } }));
+      vi.resetModules();
+      const email = await import('#src/shared/email');
+
+      await email.sendSecurityCodeEmail('user@example.com', '123456', locale);
+      await email.sendEmailChangedNotice('user@example.com', locale);
+
+      expect(sendMail.mock.calls.map(([message]) => message.subject)).toEqual([
+        emailTemplates.securityCode.subject,
+        emailTemplates.emailChanged.subject,
+      ]);
+    }
+  );
 
   it('never prints the security code in production', async () => {
     vi.stubEnv('NODE_ENV', 'production');

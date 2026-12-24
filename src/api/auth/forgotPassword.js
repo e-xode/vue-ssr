@@ -39,7 +39,7 @@ export function setupForgotPasswordRoute(app, db) {
       }
 
       const resetPending = hasPendingCode(user, SECURITY_CODE_PURPOSES.RESET_PASSWORD);
-      if (resetPending && resendWaitSeconds(user) > 0) {
+      if (resetPending && resendWaitSeconds(user, SECURITY_CODE_PURPOSES.RESET_PASSWORD) > 0) {
         return res.json({ status: 'sent' });
       }
 

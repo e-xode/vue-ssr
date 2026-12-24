@@ -12,7 +12,7 @@ const mongoConnect = async () => {
     : `${MONGO_TYPE}://${MONGO_HOST}/${MONGO_DB}`;
 
   _client = new MongoClient(url, {
-    ignoreUndefined: true,
+    ignoreUndefined: false,
     maxPoolSize: 50,
     minPoolSize: 5,
     maxIdleTimeMS: 30000,

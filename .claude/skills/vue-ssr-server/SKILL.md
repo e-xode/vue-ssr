@@ -23,7 +23,7 @@ description: "Server/backend reference for the Vue SSR Starter Kit (e-xode/vue-s
 | --- | --- |
 | `constants.js` | Session idle age, rate-limit ceilings, static cache ages, shutdown timeout, `HEALTH_PATH`, redirect statuses/prefixes |
 | `csp.js` | `buildCsp(production)`: no `'unsafe-inline'` in `scriptSrc`; `'unsafe-inline'`/`'unsafe-eval'` and `ws:`/`wss:` only in dev |
-| `hardening.js` | `createHelmet`, `applyRateLimits` (global + `/api/`), `createCors` (localhost + `NODE_HOST` allowlist) |
+| `hardening.js` | `createHelmet`, `applyRateLimits` (global + `/api/`), `createCors` (`NODE_HOST` allowlist, plus localhost outside production) |
 | `session.js` | `createSessionMiddleware`, `assertProductionSecret`, `clearSessionFiles` |
 | `indexes.js` | `ensureIndexes(db)` |
 | `readiness.js` / `shutdown.js` | `/healthz` (200 `ok` once listening, 503 while booting or shutting down) and the SIGTERM/SIGINT drain: not ready → close HTTP server → `mongoClose()` → exit (forced exit after 10 s) |
@@ -95,7 +95,7 @@ app.get('/api/admin/users', requireAuth, requireAdmin, async (req, res) => { ...
 - Admin routes: `requireAuth, requireAdmin` (no `db` argument). User documents in responses use `USER_SAFE_PROJECTION` / `ADMIN_USER_PROJECTION` (allowlists).
 - `server.js` order in production: helmet, `/healthz`, static files, rate limits, SEO routes, session, CORS, `express.json`, `ensureRequestBody`, API router, `/api` JSON 404, locale redirects, SSR, `apiErrorHandler`. Static files stay before the rate limiter.
 - Errors that escape a route (malformed JSON body, refused CORS origin, a thrown handler) are answered as `{ error }` JSON by `apiErrorHandler` (`src/api/http/errors.js`), mounted last in `server.js`.
-- Code attempts: count with `claimCodeAttempt(db, userId, field)` before comparing the code; never read-then-`$set` a counter.
+- Code attempts: count with `claimCodeAttempt(db, userId, purpose)` before comparing the code; never read-then-`$set` a counter.
 - Client IP: `getClientIp(req)` (`req.ip`, which honours `trust proxy`); never read `x-forwarded-for` by hand.
 - A failed email send is reported with `deliverEmail(res, sending)` from `src/api/emailDelivery.js` (502 `error.emailFailed`), not swallowed.
 

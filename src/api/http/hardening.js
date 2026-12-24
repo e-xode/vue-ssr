@@ -38,8 +38,8 @@ export function applyRateLimits(app) {
   );
 }
 
-export function createCors({ siteUrl, port }) {
-  const allowedOrigins = [`http://localhost:${port}`, siteUrl];
+export function createCors({ siteUrl, port, isProduction }) {
+  const allowedOrigins = isProduction ? [siteUrl] : [`http://localhost:${port}`, siteUrl];
   return cors({
     origin: (origin, callback) => {
       if (!origin || allowedOrigins.includes(origin)) {

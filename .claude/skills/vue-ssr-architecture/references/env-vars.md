@@ -50,7 +50,7 @@ See the `vue-ssr-deployment` skill for the full local-vs-remote mechanics.
 - `NODE_HOST`: must be a public `https` origin (not localhost/127.0.0.1/::1, not `http`), or the
   server refuses to boot (`assertProductionSiteUrl`). Used for the CORS allowlist, email links,
   canonical URLs, sitemap and absolute SEO metadata
-- CORS allowlist: `http://localhost:${NODE_PORT}` plus `NODE_HOST`, built in
+- CORS allowlist: `NODE_HOST`, plus `http://localhost:${NODE_PORT}` outside production, built in
   `src/api/http/hardening.js` - there is no separate `CORS_ORIGIN` variable
 - `RECAPTCHA_SECRET_KEY`: required in production, signup and contact are refused without it
 - Session lifetime: `SESSION_ABSOLUTE_MAX_AGE_MS` (30 days) is a constant in `src/shared/const.js`,

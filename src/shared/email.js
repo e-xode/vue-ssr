@@ -32,7 +32,7 @@ const transporter = createMailTransport();
 const templates = { fr: frTemplates, en: enTemplates };
 
 function getTemplate(templateName, locale = 'en') {
-  const lang = templates[locale] ? locale : 'en';
+  const lang = Object.hasOwn(templates, locale) ? locale : 'en';
   return templates[lang][templateName];
 }
 
@@ -82,6 +82,11 @@ export async function sendEmailChangeCodeEmail(email, code, locale = 'en') {
 
 export async function sendResetPasswordEmail(email, code, locale = 'en') {
   return sendCodeEmail('resetPassword', email, code, locale);
+}
+
+export async function sendEmailChangedNotice(email, locale = 'en') {
+  const template = getTemplate('emailChanged', locale);
+  return sendMail(email, template.subject, template.html());
 }
 
 export function generateSecurityCode() {

@@ -6,7 +6,12 @@ import {
   EMAIL_REGEX,
   SECURITY_CODE_PURPOSES,
 } from '#src/shared/const.js';
-import { assertNotBanned, createSecurityCode, getClientIp } from '#src/shared/security.js';
+import {
+  assertNotBanned,
+  createSecurityCode,
+  getClientIp,
+  setPendingLogin,
+} from '#src/shared/security.js';
 import { isDuplicateKeyError } from '#src/shared/dbHelpers.js';
 import { logEvent } from '#src/shared/logger.js';
 import { verifyCaptcha } from '#src/shared/captcha.js';
@@ -63,6 +68,7 @@ export function setupSignupRoute(app, db) {
       };
 
       await db.collection('users').insertOne(user);
+      setPendingLogin(req, user._id);
 
       const sending = sendSecurityCodeEmail(email, code, locale || 'en');
       if (!(await deliverEmail(res, sending))) return;

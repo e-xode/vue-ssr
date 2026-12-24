@@ -1,7 +1,12 @@
 import bcrypt from 'bcryptjs';
 import { sendSecurityCodeEmail } from '#src/shared/email.js';
 import { EMAIL_REGEX, SECURITY_CODE_PURPOSES } from '#src/shared/const.js';
-import { createSecurityCode, getClientIp, isIpBlocked } from '#src/shared/security.js';
+import {
+  createSecurityCode,
+  getClientIp,
+  isIpBlocked,
+  setPendingLogin,
+} from '#src/shared/security.js';
 import { logEvent } from '#src/shared/logger.js';
 import { readEmail, readString } from '#src/shared/utils.js';
 import { deliverEmail } from '#src/api/emailDelivery.js';
@@ -57,6 +62,7 @@ export function setupSigninRoute(app, db) {
 
       const { code, fields } = createSecurityCode(SECURITY_CODE_PURPOSES.LOGIN);
       await db.collection('users').updateOne({ _id: user._id }, { $set: fields });
+      setPendingLogin(req, user._id);
 
       const sending = sendSecurityCodeEmail(email, code, locale || user.locale || 'en');
       if (!(await deliverEmail(res, sending))) return;

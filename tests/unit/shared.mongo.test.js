@@ -23,13 +23,13 @@ describe('shared/mongo.js', () => {
     vi.unstubAllEnvs();
   });
 
-  it('ignores undefined values so an undefined filter never matches everything', async () => {
+  it('keeps undefined values so an undefined filter value is not dropped from the filter', async () => {
     vi.stubEnv('MONGO_HOST', 'localhost:27017');
     vi.stubEnv('MONGO_DB', 'app');
 
     await mongoConnect();
 
-    expect(clientState.options.ignoreUndefined).toBe(true);
+    expect(clientState.options.ignoreUndefined).toBe(false);
   });
 
   it('defaults the protocol to mongodb when MONGO_TYPE is unset', async () => {

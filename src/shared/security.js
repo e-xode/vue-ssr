@@ -2,11 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { generateSecurityCode, hashCode, verifyCode } from '#src/shared/email.js';
 import {
+  CODE_FIELDS,
   CODE_LOCKOUT_MAX_FAILURES,
   CODE_LOCKOUT_WINDOW_MS,
+  PENDING_LOGIN_MAX_AGE_MS,
   RESEND_COOLDOWN_MS,
   SECURITY_CODE_EXPIRY_MS,
   SECURITY_CODE_MAX_ATTEMPTS,
+  SECURITY_CODE_PURPOSES,
   SESSION_ABSOLUTE_MAX_AGE_MS,
   SESSION_DIR,
   SESSION_FILE_CONCURRENCY,
@@ -14,7 +17,7 @@ import {
 
 const LOGIN_HISTORY_MAX = 50;
 
-export const SECURITY_CODE_UNSET = {
+export const LOGIN_CODE_UNSET = {
   securityCode: '',
   securityCodeExpires: '',
   securityCodeAttempts: '',
@@ -22,9 +25,20 @@ export const SECURITY_CODE_UNSET = {
   resetPasswordPending: '',
 };
 
-export const CODE_FAILURES_UNSET = {
+export const LOGIN_FAILURES_UNSET = {
   codeFailures: '',
   codeFailuresSince: '',
+};
+
+export const RESET_CODE_UNSET = {
+  resetCode: '',
+  resetCodeExpires: '',
+  resetCodeAttempts: '',
+};
+
+export const RESET_FAILURES_UNSET = {
+  resetCodeFailures: '',
+  resetCodeFailuresSince: '',
 };
 
 export const CODE_CHECK = {
@@ -84,27 +98,45 @@ export function isSessionExpired(session) {
   return Date.now() - createdAt > SESSION_ABSOLUTE_MAX_AGE_MS;
 }
 
+export function setPendingLogin(req, userId) {
+  req.session.pendingLoginId = userId.toString();
+  req.session.pendingLoginAt = Date.now();
+}
+
+export function isPendingLogin(req, user) {
+  const { pendingLoginId, pendingLoginAt } = req.session ?? {};
+  if (!pendingLoginId || pendingLoginId !== user?._id?.toString()) return false;
+  return Number.isFinite(pendingLoginAt) && Date.now() - pendingLoginAt <= PENDING_LOGIN_MAX_AGE_MS;
+}
+
+export function isSessionOfUser(session, userId) {
+  const id = userId.toString();
+  return session?.userId === id || session?.pendingLoginId === id;
+}
+
 export function createSecurityCode(purpose) {
+  const names = CODE_FIELDS[purpose];
   const code = generateSecurityCode();
   const fields = {
-    securityCode: hashCode(code),
-    securityCodeExpires: new Date(Date.now() + SECURITY_CODE_EXPIRY_MS),
-    securityCodeAttempts: 0,
-    securityCodePurpose: purpose,
+    [names.code]: hashCode(code),
+    [names.expires]: new Date(Date.now() + SECURITY_CODE_EXPIRY_MS),
+    [names.attempts]: 0,
   };
+  if (purpose === SECURITY_CODE_PURPOSES.LOGIN) fields.securityCodePurpose = purpose;
   return { code, fields };
 }
 
 export function hasPendingCode(user, purpose) {
-  return Boolean(
-    user?.securityCode && user.securityCodeExpires && user.securityCodePurpose === purpose
-  );
+  const names = CODE_FIELDS[purpose];
+  if (!user?.[names.code] || !user[names.expires]) return false;
+  return purpose !== SECURITY_CODE_PURPOSES.LOGIN || user.securityCodePurpose === purpose;
 }
 
-export async function claimCodeAttempt(db, userId, attemptsField = 'securityCodeAttempts') {
+export async function claimCodeAttempt(db, userId, purpose) {
+  const { attempts } = CODE_FIELDS[purpose];
   const underLimit = { $not: { $gte: SECURITY_CODE_MAX_ATTEMPTS } };
-  const filter = { _id: userId, [attemptsField]: underLimit };
-  const result = await db.collection('users').updateOne(filter, { $inc: { [attemptsField]: 1 } });
+  const filter = { _id: userId, [attempts]: underLimit };
+  const result = await db.collection('users').updateOne(filter, { $inc: { [attempts]: 1 } });
   return result?.modifiedCount === 1;
 }
 
@@ -112,38 +144,42 @@ export function remainingCodeAttempts(previousAttempts) {
   return Math.max(0, SECURITY_CODE_MAX_ATTEMPTS - ((previousAttempts || 0) + 1));
 }
 
-export function isCodeLocked(user, now = Date.now()) {
-  const since = user?.codeFailuresSince;
+export function isCodeLocked(user, purpose, now = Date.now()) {
+  const { failures, failuresSince } = CODE_FIELDS[purpose];
+  const since = user?.[failuresSince];
   if (!(since instanceof Date) || now - since.getTime() >= CODE_LOCKOUT_WINDOW_MS) return false;
-  return (user.codeFailures || 0) >= CODE_LOCKOUT_MAX_FAILURES;
+  return (user[failures] || 0) >= CODE_LOCKOUT_MAX_FAILURES;
 }
 
-export async function recordCodeFailure(db, userId, now = new Date()) {
+export async function recordCodeFailure(db, userId, purpose, now = new Date()) {
+  const { failures, failuresSince } = CODE_FIELDS[purpose];
+  const since = `$${failuresSince}`;
   const windowStart = new Date(now.getTime() - CODE_LOCKOUT_WINDOW_MS);
-  const windowExpired = { $lt: [{ $ifNull: ['$codeFailuresSince', new Date(0)] }, windowStart] };
-  const nextCount = { $add: [{ $ifNull: ['$codeFailures', 0] }, 1] };
+  const windowExpired = { $lt: [{ $ifNull: [since, new Date(0)] }, windowStart] };
+  const nextCount = { $add: [{ $ifNull: [`$${failures}`, 0] }, 1] };
 
   await db.collection('users').updateOne({ _id: userId }, [
     {
       $set: {
-        codeFailures: { $cond: [windowExpired, 1, nextCount] },
-        codeFailuresSince: { $cond: [windowExpired, now, '$codeFailuresSince'] },
+        [failures]: { $cond: [windowExpired, 1, nextCount] },
+        [failuresSince]: { $cond: [windowExpired, now, since] },
       },
     },
   ]);
 }
 
-export async function checkSubmittedCode(db, user, { code, storedHash, attemptsField }) {
-  if (isCodeLocked(user)) return CODE_CHECK.LOCKED;
-  if (!(await claimCodeAttempt(db, user._id, attemptsField))) return CODE_CHECK.EXHAUSTED;
-  if (verifyCode(storedHash, code)) return CODE_CHECK.OK;
-  await recordCodeFailure(db, user._id);
+export async function checkSubmittedCode(db, user, { code, purpose }) {
+  if (isCodeLocked(user, purpose)) return CODE_CHECK.LOCKED;
+  if (!(await claimCodeAttempt(db, user._id, purpose))) return CODE_CHECK.EXHAUSTED;
+  if (verifyCode(user[CODE_FIELDS[purpose].code], code)) return CODE_CHECK.OK;
+  await recordCodeFailure(db, user._id, purpose);
   return CODE_CHECK.INVALID;
 }
 
-export function resendWaitSeconds(user) {
-  if (!user?.securityCodeExpires) return 0;
-  const lastCodeTime = user.securityCodeExpires.getTime() - SECURITY_CODE_EXPIRY_MS;
+export function resendWaitSeconds(user, purpose) {
+  const expires = user?.[CODE_FIELDS[purpose].expires];
+  if (!expires) return 0;
+  const lastCodeTime = expires.getTime() - SECURITY_CODE_EXPIRY_MS;
   const remaining = RESEND_COOLDOWN_MS - (Date.now() - lastCodeTime);
   return remaining > 0 ? Math.ceil(remaining / 1000) : 0;
 }
@@ -173,7 +209,7 @@ async function removeSessionFileOfUser(file, userIdStr) {
   try {
     const content = await fs.promises.readFile(filePath, 'utf-8');
     const session = JSON.parse(content);
-    if (session.userId === userIdStr) {
+    if (isSessionOfUser(session, userIdStr)) {
       await fs.promises.unlink(filePath);
     }
   } catch (err) {

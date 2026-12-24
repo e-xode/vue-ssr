@@ -4,25 +4,47 @@ import {
   assertNotBanned,
   checkSubmittedCode,
   CODE_CHECK,
-  CODE_FAILURES_UNSET,
+  destroySession,
   destroyUserSessions,
   getClientIp,
   hasPendingCode,
-  SECURITY_CODE_UNSET,
+  isSessionOfUser,
+  LOGIN_CODE_UNSET,
+  LOGIN_FAILURES_UNSET,
+  RESET_CODE_UNSET,
+  RESET_FAILURES_UNSET,
 } from '#src/shared/security.js';
 import { logEvent } from '#src/shared/logger.js';
 import { readEmail, readString, readTrimmed } from '#src/shared/utils.js';
 
-const CODE_CHECK_ERRORS = {
-  [CODE_CHECK.LOCKED]: 'error.auth.tooManyAttempts',
-  [CODE_CHECK.EXHAUSTED]: 'error.auth.tooManyAttempts',
-  [CODE_CHECK.INVALID]: 'error.auth.invalidCode',
-};
+const INVALID_RESET_ERROR = 'error.auth.invalidResetRequest';
 
-async function getResetCodeError(db, user, code) {
-  if (new Date() > new Date(user.securityCodeExpires)) return 'error.auth.codeExpired';
-  const outcome = await checkSubmittedCode(db, user, { code, storedHash: user.securityCode });
-  return CODE_CHECK_ERRORS[outcome] ?? null;
+async function findResetFailure(db, user, code) {
+  const purpose = SECURITY_CODE_PURPOSES.RESET_PASSWORD;
+  if (!user) return 'unknown-account';
+  if (!hasPendingCode(user, purpose)) return 'no-pending-code';
+  if (new Date() > new Date(user.resetCodeExpires)) return 'expired';
+  const outcome = await checkSubmittedCode(db, user, { code, purpose });
+  return outcome === CODE_CHECK.OK ? null : outcome;
+}
+
+async function applyNewPassword(db, userId, password) {
+  const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
+
+  await db.collection('users').updateOne(
+    { _id: userId },
+    {
+      $set: { password: hashedPassword, updatedAt: new Date() },
+      $unset: {
+        ...LOGIN_CODE_UNSET,
+        ...LOGIN_FAILURES_UNSET,
+        ...RESET_CODE_UNSET,
+        ...RESET_FAILURES_UNSET,
+      },
+    }
+  );
+
+  await destroyUserSessions(userId);
 }
 
 export function setupResetPasswordRoute(app, db) {
@@ -44,35 +66,22 @@ export function setupResetPasswordRoute(app, db) {
       if (!(await assertNotBanned(db, res, { ip }))) return;
 
       const user = await db.collection('users').findOne({ email });
+      const pending = hasPendingCode(user, SECURITY_CODE_PURPOSES.RESET_PASSWORD);
+      if (pending && !(await assertNotBanned(db, res, { user }))) return;
 
-      if (!hasPendingCode(user, SECURITY_CODE_PURPOSES.RESET_PASSWORD)) {
-        return res.status(400).json({ error: 'error.auth.invalidResetRequest' });
-      }
-
-      if (!(await assertNotBanned(db, res, { user }))) return;
-
-      const codeError = await getResetCodeError(db, user, code);
-      if (codeError) {
+      const failure = await findResetFailure(db, user, code);
+      if (failure) {
         logEvent(db, {
           event: 'auth-code-failed',
-          userId: user._id,
+          userId: user?._id,
           ip,
-          meta: { reason: 'reset-password' },
+          meta: { email, reason: 'reset-password', failure },
         });
-        return res.status(400).json({ error: codeError });
+        return res.status(400).json({ error: INVALID_RESET_ERROR });
       }
 
-      const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
-
-      await db.collection('users').updateOne(
-        { _id: user._id },
-        {
-          $set: { password: hashedPassword, updatedAt: new Date() },
-          $unset: { ...SECURITY_CODE_UNSET, ...CODE_FAILURES_UNSET },
-        }
-      );
-
-      await destroyUserSessions(user._id);
+      await applyNewPassword(db, user._id, password);
+      if (isSessionOfUser(req.session, user._id)) await destroySession(req);
 
       logEvent(db, { event: 'user-reset-password', userId: user._id, ip });
 

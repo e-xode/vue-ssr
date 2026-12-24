@@ -49,9 +49,36 @@ export const SECURITY_CODE_MAX_ATTEMPTS = 3;
 
 export const RESEND_COOLDOWN_MS = 30 * 1000;
 
+export const PENDING_LOGIN_MAX_AGE_MS = 30 * 60 * 1000;
+
 export const SECURITY_CODE_PURPOSES = {
   LOGIN: 'login',
   RESET_PASSWORD: 'reset-password',
+  EMAIL_CHANGE: 'email-change',
+};
+
+export const CODE_FIELDS = {
+  [SECURITY_CODE_PURPOSES.LOGIN]: {
+    code: 'securityCode',
+    expires: 'securityCodeExpires',
+    attempts: 'securityCodeAttempts',
+    failures: 'codeFailures',
+    failuresSince: 'codeFailuresSince',
+  },
+  [SECURITY_CODE_PURPOSES.RESET_PASSWORD]: {
+    code: 'resetCode',
+    expires: 'resetCodeExpires',
+    attempts: 'resetCodeAttempts',
+    failures: 'resetCodeFailures',
+    failuresSince: 'resetCodeFailuresSince',
+  },
+  [SECURITY_CODE_PURPOSES.EMAIL_CHANGE]: {
+    code: 'pendingEmailCode',
+    expires: 'pendingEmailCodeExpires',
+    attempts: 'pendingEmailCodeAttempts',
+    failures: 'pendingEmailCodeFailures',
+    failuresSince: 'pendingEmailCodeFailuresSince',
+  },
 };
 
 export const CODE_LOCKOUT_MAX_FAILURES = 10;
@@ -59,6 +86,8 @@ export const CODE_LOCKOUT_MAX_FAILURES = 10;
 export const CODE_LOCKOUT_WINDOW_MS = 60 * 60 * 1000;
 
 export const CAPTCHA_TIMEOUT_MS = 5 * 1000;
+
+export const EMAIL_NOTICE_MAX_WAIT_MS = 5 * 1000;
 
 export const LOG_RETENTION_DAYS = 90;
 

@@ -159,6 +159,7 @@
       "emailAndPasswordRequired": "Email and password required",
       "invalidCredentials": "Invalid credentials",
       "signinFailed": "Sign in failed",
+      "signInAgain": "Your sign-in has expired. Please sign in again.",
       "blocked": "Your account has been blocked",
       "userNotFound": "User not found",
       "codeExpired": "Code expired",

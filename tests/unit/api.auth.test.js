@@ -51,7 +51,14 @@ function buildUser(overrides = {}) {
 }
 
 function buildResetUser(overrides = {}) {
-  return buildUser({ securityCodePurpose: SECURITY_CODE_PURPOSES.RESET_PASSWORD, ...overrides });
+  return {
+    _id: USER_ID,
+    email: 'user@example.com',
+    password: 'hash',
+    resetCode: hashCode('123456'),
+    resetCodeExpires: new Date(Date.now() + 60 * 1000),
+    ...overrides,
+  };
 }
 
 function buildDb({ user = null, blockedIp = null } = {}) {
@@ -68,6 +75,8 @@ function buildSession() {
   const calls = [];
   const session = {
     calls,
+    pendingLoginId: USER_ID,
+    pendingLoginAt: Date.now(),
     regenerate: vi.fn((cb) => {
       calls.push('regenerate');
       delete session.userId;
@@ -341,7 +350,7 @@ describe('api/auth reset-password', () => {
     const res = await callRoute(routes, 'POST /api/auth/reset-password', req);
 
     expect(res.statusCode).toBe(400);
-    expect(res.body).toEqual({ error: 'error.auth.tooManyAttempts' });
+    expect(res.body).toEqual({ error: 'error.auth.invalidResetRequest' });
     expect(destroyUserSessions).not.toHaveBeenCalled();
   });
 
@@ -389,7 +398,7 @@ describe('api/auth resend-code', () => {
   it('refuses a blocked user', async () => {
     const { db } = buildDb({ user: buildUser({ isBlocked: true }) });
     const routes = mountRoute(setupResendCodeRoute, db);
-    const req = createReq({ body: { email: 'user@example.com' } });
+    const req = createReq({ body: { email: 'user@example.com' }, session: buildSession() });
 
     const res = await callRoute(routes, 'POST /api/auth/resend-code', req);
 
@@ -402,7 +411,10 @@ describe('api/auth resend-code', () => {
     const { db } = buildDb({ user: buildUser({ securityCodeExpires: expired }) });
     vi.mocked(sendSecurityCodeEmail).mockResolvedValue({ success: true });
     const routes = mountRoute(setupResendCodeRoute, db);
-    const req = createReq({ body: { email: 'user@example.com', locale: 'fr' } });
+    const req = createReq({
+      body: { email: 'user@example.com', locale: 'fr' },
+      session: buildSession(),
+    });
 
     await callRoute(routes, 'POST /api/auth/resend-code', req);
 
@@ -413,9 +425,9 @@ describe('api/auth resend-code', () => {
     );
   });
 
-  it('resends a pending password-reset code with the reset email and purpose', async () => {
+  it('resends a pending password-reset code with the reset email and slot', async () => {
     const expired = new Date(Date.now() - 60 * 1000);
-    const { db, users } = buildDb({ user: buildResetUser({ securityCodeExpires: expired }) });
+    const { db, users } = buildDb({ user: buildResetUser({ resetCodeExpires: expired }) });
     users.updateOne = vi.fn().mockResolvedValue({ modifiedCount: 1 });
     vi.mocked(sendResetPasswordEmail).mockResolvedValue({ success: true });
     const routes = mountRoute(setupResendCodeRoute, db);
@@ -426,9 +438,8 @@ describe('api/auth resend-code', () => {
     expect(res.body.status).toBe('code_sent');
     expect(sendResetPasswordEmail).toHaveBeenCalled();
     expect(sendSecurityCodeEmail).not.toHaveBeenCalled();
-    expect(users.updateOne.mock.calls[0][1].$set.securityCodePurpose).toBe(
-      SECURITY_CODE_PURPOSES.RESET_PASSWORD
-    );
+    expect(users.updateOne.mock.calls[0][1].$set.resetCode).toEqual(expect.any(String));
+    expect(users.updateOne.mock.calls[0][1].$set.securityCode).toBeUndefined();
   });
 
   it('answers 502 when the email could not be sent', async () => {
@@ -437,7 +448,7 @@ describe('api/auth resend-code', () => {
     vi.mocked(sendSecurityCodeEmail).mockResolvedValue({ success: false, error: 'smtp down' });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const routes = mountRoute(setupResendCodeRoute, db);
-    const req = createReq({ body: { email: 'user@example.com' } });
+    const req = createReq({ body: { email: 'user@example.com' }, session: buildSession() });
 
     const res = await callRoute(routes, 'POST /api/auth/resend-code', req);
 
@@ -481,14 +492,12 @@ describe('api/auth forgot-password', () => {
 
     await callRoute(routes, 'POST /api/auth/forgot-password', req);
 
-    expect(users.updateOne.mock.calls[0][1].$set.securityCodePurpose).toBe(
-      SECURITY_CODE_PURPOSES.RESET_PASSWORD
-    );
+    expect(users.updateOne.mock.calls[0][1].$set.resetCode).toEqual(expect.any(String));
   });
 
   it('answers sent without issuing a new code inside the cooldown window', async () => {
     const user = buildResetUser({
-      securityCodeExpires: new Date(Date.now() + SECURITY_CODE_EXPIRY_MS),
+      resetCodeExpires: new Date(Date.now() + SECURITY_CODE_EXPIRY_MS),
     });
     const { db, users } = buildDb({ user });
     users.updateOne = vi.fn();
@@ -521,14 +530,19 @@ describe('api/auth signup', () => {
 
   it('stores the trimmed name and a login code', async () => {
     const { db, users } = buildDb();
-    users.insertOne = vi.fn().mockResolvedValue({});
+    users.insertOne = vi.fn(async (doc) => {
+      doc._id = USER_ID;
+      return { insertedId: USER_ID };
+    });
     vi.mocked(bcrypt.hash).mockResolvedValue('hash');
     vi.mocked(sendSecurityCodeEmail).mockResolvedValue({ success: true });
     const routes = mountRoute(setupSignupRoute, db);
+    const session = {};
 
-    const res = await callRoute(routes, 'POST /api/auth/signup', createReq({ body }));
+    const res = await callRoute(routes, 'POST /api/auth/signup', createReq({ body, session }));
 
     expect(res.body.status).toBe('verification_pending');
+    expect(session.pendingLoginId).toBe(USER_ID);
     const stored = users.insertOne.mock.calls[0][0];
     expect(stored.name).toBe('Ada Lovelace');
     expect(stored.securityCodePurpose).toBe(SECURITY_CODE_PURPOSES.LOGIN);
@@ -550,19 +564,22 @@ describe('api/auth signup', () => {
 });
 
 describe('api/auth signin', () => {
-  it('issues a login code, replacing a pending reset', async () => {
+  it('issues a login code and ties it to the session', async () => {
     const { db, users } = buildDb({ user: buildResetUser() });
     users.updateOne = vi.fn().mockResolvedValue({ modifiedCount: 1 });
     vi.mocked(bcrypt.compare).mockResolvedValue(true);
     vi.mocked(sendSecurityCodeEmail).mockResolvedValue({ success: true });
     const routes = mountRoute(setupSigninRoute, db);
-    const req = createReq({ body: { email: 'user@example.com', password: 'password1' } });
+    const session = {};
+    const req = createReq({ body: { email: 'user@example.com', password: 'password1' }, session });
 
     await callRoute(routes, 'POST /api/auth/signin', req);
 
     expect(users.updateOne.mock.calls[0][1].$set.securityCodePurpose).toBe(
       SECURITY_CODE_PURPOSES.LOGIN
     );
+    expect(users.updateOne.mock.calls[0][1].$set.resetCode).toBeUndefined();
+    expect(session.pendingLoginId).toBe(USER_ID);
   });
 
   it('passes the request locale and answers 502 when the email failed', async () => {
@@ -573,6 +590,7 @@ describe('api/auth signin', () => {
     const routes = mountRoute(setupSigninRoute, db);
     const req = createReq({
       body: { email: 'user@example.com', password: 'password1', locale: 'fr' },
+      session: {},
     });
 
     const res = await callRoute(routes, 'POST /api/auth/signin', req);
