@@ -3,12 +3,14 @@ import {
   assertNotBanned,
   checkSubmittedCode,
   CODE_CHECK,
-  CODE_FAILURES_UNSET,
   getClientIp,
   hasPendingCode,
+  isPendingLogin,
+  LOGIN_CODE_UNSET,
+  LOGIN_FAILURES_UNSET,
   recordLoginIp,
   remainingCodeAttempts,
-  SECURITY_CODE_UNSET,
+  RESET_CODE_UNSET,
   startUserSession,
 } from '#src/shared/security.js';
 import { logEvent } from '#src/shared/logger.js';
@@ -17,7 +19,7 @@ import { readEmail, readTrimmed } from '#src/shared/utils.js';
 const INVALID_CODE_ERROR = 'error.auth.invalidCode';
 
 function clearLoginCode(db, userId) {
-  return db.collection('users').updateOne({ _id: userId }, { $unset: SECURITY_CODE_UNSET });
+  return db.collection('users').updateOne({ _id: userId }, { $unset: LOGIN_CODE_UNSET });
 }
 
 function logCodeFailure(db, user, { ip, email, reason }) {
@@ -31,7 +33,8 @@ async function verifyLoginCode(res, db, user, { code, ip, email }) {
     return false;
   }
 
-  const outcome = await checkSubmittedCode(db, user, { code, storedHash: user.securityCode });
+  const purpose = SECURITY_CODE_PURPOSES.LOGIN;
+  const outcome = await checkSubmittedCode(db, user, { code, purpose });
 
   if (outcome === CODE_CHECK.LOCKED || outcome === CODE_CHECK.EXHAUSTED) {
     if (outcome === CODE_CHECK.EXHAUSTED) await clearLoginCode(db, user._id);
@@ -57,7 +60,7 @@ async function completeLoginSession(req, db, user, ip) {
     .collection('users')
     .findOneAndUpdate(
       { _id: user._id },
-      { $unset: { ...SECURITY_CODE_UNSET, ...CODE_FAILURES_UNSET } },
+      { $unset: { ...LOGIN_CODE_UNSET, ...LOGIN_FAILURES_UNSET, ...RESET_CODE_UNSET } },
       { projection: USER_SAFE_PROJECTION, returnDocument: 'after' }
     );
 
@@ -81,7 +84,7 @@ export function setupVerifyCodeRoute(app, db) {
       if (!(await assertNotBanned(db, res, { ip }))) return;
 
       const user = await db.collection('users').findOne({ email });
-      if (!hasPendingCode(user, SECURITY_CODE_PURPOSES.LOGIN)) {
+      if (!isPendingLogin(req, user) || !hasPendingCode(user, SECURITY_CODE_PURPOSES.LOGIN)) {
         return res.status(401).json({ error: INVALID_CODE_ERROR });
       }
 

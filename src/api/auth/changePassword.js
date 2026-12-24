@@ -1,7 +1,12 @@
 import bcrypt from 'bcryptjs';
 import { requireAuth } from '../middleware.js';
 import { BCRYPT_ROUNDS } from '#src/shared/const.js';
-import { destroyUserSessions, startUserSession } from '#src/shared/security.js';
+import {
+  destroyUserSessions,
+  LOGIN_CODE_UNSET,
+  RESET_CODE_UNSET,
+  startUserSession,
+} from '#src/shared/security.js';
 import { logEvent } from '#src/shared/logger.js';
 import { readString } from '#src/shared/utils.js';
 
@@ -29,9 +34,13 @@ export function setupChangePasswordRoute(app, db) {
       }
 
       const hashedPassword = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-      await db
-        .collection('users')
-        .updateOne({ _id: req.userId }, { $set: { password: hashedPassword } });
+      await db.collection('users').updateOne(
+        { _id: req.userId },
+        {
+          $set: { password: hashedPassword },
+          $unset: { ...LOGIN_CODE_UNSET, ...RESET_CODE_UNSET },
+        }
+      );
 
       await destroyUserSessions(req.userId, req.sessionID);
       await startUserSession(req, req.userId, { createdAt: req.session.createdAt });

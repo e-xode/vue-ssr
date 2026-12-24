@@ -10,15 +10,17 @@ stores the user with a bcrypt password hash (10 rounds) and a login code, and em
 session opens only once the code has been verified.
 
 **Sign-in.** `POST /api/auth/signin` checks the password, stores a new login code and emails it.
-`POST /api/auth/verify-code` then opens the session.
+`POST /api/auth/verify-code` then opens the session. It must come from the same browser: the server
+remembers in the session which account gave its password, for 30 minutes
+(`PENDING_LOGIN_MAX_AGE_MS`). A password reset or change, an email change and a block revoke it.
 
 **Password reset.** `POST /api/auth/forgot-password` emails a reset code;
 `POST /api/auth/reset-password` checks it, stores the new password and ends every session of the
 account.
 
-**Email change.** `POST /api/auth/change-email` emails a code to the new address;
-`POST /api/auth/verify-email-change` applies the change, ends the other sessions and rotates the
-current one.
+**Email change.** `POST /api/auth/change-email` checks the current password and emails a code to
+the new address; `POST /api/auth/verify-email-change` applies the change, ends the other sessions,
+rotates the current one and sends a notice to the previous address.
 
 ## Security codes
 
@@ -28,14 +30,18 @@ current one.
 | Storage         | SHA-256 hash only, compared with `timingSafeEqual`                                 |
 | Lifetime        | 10 minutes (`SECURITY_CODE_EXPIRY_MS`)                                             |
 | Attempts        | 3 per code (`SECURITY_CODE_MAX_ATTEMPTS`), counted atomically in MongoDB           |
-| Account lockout | 10 wrong codes within 1 hour lock verification until the hour has passed           |
+| Account lockout | 10 wrong codes within 1 hour lock that flow until the hour has passed              |
 | Resend cooldown | 30 seconds (`RESEND_COOLDOWN_MS`)                                                  |
-| Purpose         | `login` or `reset-password`; a code is refused by the other flow                   |
+| Purpose         | `login`, `reset-password` or `email-change`, each with its own fields and lock     |
 
 The attempt counter is incremented by a conditional update before the code is compared, so
 parallel requests cannot exceed the limit. The lockout counter survives new codes: asking for a
-fresh code does not reset it. All constants are in `src/shared/const.js`; the helpers
-(`createSecurityCode`, `checkSubmittedCode`, `claimCodeAttempt`) are in `src/shared/security.js`.
+fresh code does not reset it. All constants are in `src/shared/const.js` (`CODE_FIELDS` names the
+fields of each flow); the helpers (`createSecurityCode`, `checkSubmittedCode`, `claimCodeAttempt`)
+are in `src/shared/security.js`.
+
+A password reset can be started by anyone who knows an address, so its lock can be triggered by a
+third party. It never blocks sign-in, and a successful reset clears the sign-in lock.
 
 In development, when `MAILER_HOST` is not set, no email is sent and every code is written to the
 server console. This never happens when `NODE_ENV=production`.
@@ -71,10 +77,11 @@ Responses use an allowlist, `USER_SAFE_PROJECTION`: `_id`, `email`, `name`, `typ
 
 ## Account enumeration
 
-`forgot-password`, `resend-code` and `verify-code` answer the same way whether or not the address
-has an account. `signup` does reveal that an address is taken (400
-`error.auth.emailAlreadyUsed`); this is a deliberate usability trade-off, limited by the sign-up
-rate limit and reCAPTCHA.
+`forgot-password`, `resend-code`, `reset-password` and `verify-code` answer the same way whether or
+not the address has an account, with two exceptions: a blocked account with a pending reset code
+answers 403, and a mail delivery failure (502) or its latency only happens for an existing account.
+`signup` does reveal that an address is taken (400 `error.auth.emailAlreadyUsed`); this is a
+deliberate usability trade-off, limited by the sign-up rate limit and reCAPTCHA.
 
 ## Roles and the first admin
 

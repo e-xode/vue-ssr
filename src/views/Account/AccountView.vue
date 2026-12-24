@@ -4,9 +4,11 @@ import { useI18n } from 'vue-i18n';
 import { mdiCamera, mdiDelete } from '@mdi/js';
 import { useAuthStore } from '@/stores/auth';
 import { useApiError } from '@/composables/useApiError';
+import { useLocalePath } from '@/composables/useLocalePath';
 
 const { t } = useI18n();
 const { translateError } = useApiError();
+const { locale } = useLocalePath();
 const authStore = useAuthStore();
 
 const tab = ref('profile');
@@ -20,7 +22,8 @@ const profileSaving = ref(false);
 const profileSuccess = ref('');
 const profileError = ref('');
 
-const emailForm = ref({ newEmail: '', code: '' });
+const emailForm = ref({ newEmail: '', currentPassword: '', code: '' });
+const showEmailPassword = ref(false);
 const emailStep = ref(1);
 const emailSaving = ref(false);
 const emailSuccess = ref('');
@@ -116,10 +119,16 @@ async function requestEmailChange() {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ newEmail: emailForm.value.newEmail }),
+      body: JSON.stringify({
+        newEmail: emailForm.value.newEmail,
+        currentPassword: emailForm.value.currentPassword,
+        locale: locale.value,
+      }),
     });
     const data = await response.json();
     if (response.ok) {
+      emailForm.value.currentPassword = '';
+      showEmailPassword.value = false;
       emailStep.value = 2;
     } else {
       emailError.value = translateError(data.error);
@@ -140,14 +149,15 @@ async function verifyEmailChange() {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: emailForm.value.code }),
+      body: JSON.stringify({ code: emailForm.value.code, locale: locale.value }),
     });
     const data = await response.json();
     if (response.ok) {
       authStore.updateUser({ email: data.email });
       emailSuccess.value = t('account.email.changeSuccess');
       emailStep.value = 1;
-      emailForm.value = { newEmail: '', code: '' };
+      emailForm.value = { newEmail: '', currentPassword: '', code: '' };
+      showEmailPassword.value = false;
     } else {
       emailError.value = translateError(data.error);
     }
@@ -181,6 +191,7 @@ async function changePassword() {
     if (response.ok) {
       passwordSuccess.value = t('account.password.changeSuccess');
       passwordForm.value = { currentPassword: '', newPassword: '', confirmPassword: '' };
+      showPassword.value = false;
     } else {
       passwordError.value = translateError(data.error);
     }
@@ -337,6 +348,20 @@ async function changePassword() {
                     class="mb-4"
                     :disabled="emailSaving"
                     required
+                  />
+                  <v-text-field
+                    v-model="emailForm.currentPassword"
+                    :label="t('form.currentPassword')"
+                    :type="showEmailPassword ? 'text' : 'password'"
+                    autocomplete="current-password"
+                    class="mb-4"
+                    :disabled="emailSaving"
+                    required
+                  />
+                  <v-checkbox
+                    v-model="showEmailPassword"
+                    :label="t('form.showPassword')"
+                    class="mb-4"
                   />
                   <v-btn type="submit" color="primary" :loading="emailSaving">
                     {{ t('account.email.sendCode') }}

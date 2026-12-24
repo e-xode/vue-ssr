@@ -41,11 +41,14 @@ here.
 
 - Code generation: `crypto.randomInt` (not Math.random)
 - Code hashing: SHA-256 hex (not base64)
-- Code verification: `timingSafeEqual` (not string compare), always through `checkSubmittedCode(db, user, { code, storedHash, attemptsField })` (`src/shared/security.js`): lockout check, atomic attempt claim (`claimCodeAttempt`, conditional `$inc`), comparison, failure recording
-- Attempts: 3 per code; account lockout after `CODE_LOCKOUT_MAX_FAILURES` (10) wrong codes within `CODE_LOCKOUT_WINDOW_MS` (1 h), across re-issued codes (`codeFailures`, `codeFailuresSince`)
-- Code purpose: codes are created with `createSecurityCode(purpose)` (`SECURITY_CODE_PURPOSES.LOGIN` / `RESET_PASSWORD`, stored in `securityCodePurpose`); `verify-code` accepts only login codes, `reset-password` only reset codes (`hasPendingCode(user, purpose)`); `resend-code` keeps the pending purpose
+- Code verification: `timingSafeEqual` (not string compare), always through `checkSubmittedCode(db, user, { code, purpose })` (`src/shared/security.js`): lockout check, atomic attempt claim (`claimCodeAttempt`, conditional `$inc`), comparison, failure recording
+- Attempts: 3 per code; lockout of one flow after `CODE_LOCKOUT_MAX_FAILURES` (10) wrong codes within `CODE_LOCKOUT_WINDOW_MS` (1 h), across re-issued codes
+- Code purpose: `SECURITY_CODE_PURPOSES.LOGIN` / `RESET_PASSWORD` / `EMAIL_CHANGE`; each has its own code and failure fields, named in `CODE_FIELDS` (`src/shared/const.js`); create them with `createSecurityCode(purpose)`
+- Pending sign-in: `signin` and `signup` call `setPendingLogin`; `verify-code` and the login branch of `resend-code` require `isPendingLogin` (30 minutes, `PENDING_LOGIN_MAX_AGE_MS`); `destroyUserSessions` revokes it
+- `resend-code` sends the login code with a pending sign-in, else the reset code; with `purpose: 'login'` it answers 401 `error.auth.signInAgain` instead of falling back
+- Email change requires the current password and notifies the previous address
 - User data in responses: allowlist `USER_SAFE_PROJECTION` (admin: `ADMIN_USER_PROJECTION`); a new user field is private until listed there
-- Enumeration: `verify-code` answers 401 `error.auth.invalidCode` for an unknown email or no pending login code; `forgot-password` answers `sent` for unknown, blocked and cooling-down accounts
+- Enumeration: `verify-code` answers 401 `error.auth.invalidCode` for an unknown email, no pending sign-in or no pending login code; `forgot-password` answers `sent` for unknown, blocked and cooling-down accounts; `reset-password` answers 400 `error.auth.invalidResetRequest` for every code failure
 - Inputs: names and codes through `readTrimmed`, emails through `readEmail`
 - Session id regenerated at login (`startUserSession`) and on password/email change; the other sessions of the user are destroyed (`destroyUserSessions(userId, req.sessionID)`); a password reset destroys all of them
 - Absolute session lifetime: `SESSION_ABSOLUTE_MAX_AGE_MS` (30 days from `createdAt`), checked by `requireAuth`; a session without `createdAt` is rejected, so logins from before this check must sign in again once

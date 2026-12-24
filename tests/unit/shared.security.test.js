@@ -25,12 +25,14 @@ const {
   destroyUserSessions,
   hasPendingCode,
   isCodeLocked,
+  isPendingLogin,
   recordCodeFailure,
   getClientIp,
   isSessionExpired,
   regenerateSession,
   remainingCodeAttempts,
   resendWaitSeconds,
+  setPendingLogin,
   startUserSession,
 } = await import('#src/shared/security.js');
 const {
@@ -72,7 +74,7 @@ describe('shared/security.js', () => {
       const updateOne = vi.fn().mockResolvedValue({ modifiedCount: 1 });
       const db = createDb({ users: createCollection({ updateOne }) });
 
-      expect(await claimCodeAttempt(db, USER_ID)).toBe(true);
+      expect(await claimCodeAttempt(db, USER_ID, SECURITY_CODE_PURPOSES.LOGIN)).toBe(true);
 
       const [filter, update] = updateOne.mock.calls[0];
       expect(filter).toEqual({
@@ -86,7 +88,7 @@ describe('shared/security.js', () => {
       const updateOne = vi.fn().mockResolvedValue({ modifiedCount: 0 });
       const db = createDb({ users: createCollection({ updateOne }) });
 
-      expect(await claimCodeAttempt(db, USER_ID, 'pendingEmailCodeAttempts')).toBe(false);
+      expect(await claimCodeAttempt(db, USER_ID, SECURITY_CODE_PURPOSES.EMAIL_CHANGE)).toBe(false);
       expect(updateOne.mock.calls[0][1]).toEqual({ $inc: { pendingEmailCodeAttempts: 1 } });
     });
 
@@ -109,24 +111,44 @@ describe('shared/security.js', () => {
     });
 
     it('recognises a pending code only for its own purpose', () => {
-      const { fields } = createSecurityCode(SECURITY_CODE_PURPOSES.RESET_PASSWORD);
+      const reset = createSecurityCode(SECURITY_CODE_PURPOSES.RESET_PASSWORD).fields;
+      const login = createSecurityCode(SECURITY_CODE_PURPOSES.LOGIN).fields;
 
-      expect(hasPendingCode(fields, SECURITY_CODE_PURPOSES.RESET_PASSWORD)).toBe(true);
-      expect(hasPendingCode(fields, SECURITY_CODE_PURPOSES.LOGIN)).toBe(false);
-      expect(hasPendingCode({ ...fields, securityCodePurpose: undefined }, 'login')).toBe(false);
+      expect(hasPendingCode(reset, SECURITY_CODE_PURPOSES.RESET_PASSWORD)).toBe(true);
+      expect(hasPendingCode(reset, SECURITY_CODE_PURPOSES.LOGIN)).toBe(false);
+      expect(hasPendingCode(login, SECURITY_CODE_PURPOSES.RESET_PASSWORD)).toBe(false);
+      expect(hasPendingCode({ ...login, securityCodePurpose: undefined }, 'login')).toBe(false);
       expect(hasPendingCode(null, SECURITY_CODE_PURPOSES.LOGIN)).toBe(false);
     });
 
-    it('locks an account only at the failure limit inside the window', () => {
+    it('ties a pending sign-in to one account', () => {
+      const req = { session: {} };
+
+      setPendingLogin(req, { toString: () => USER_ID });
+
+      expect(Number.isFinite(req.session.pendingLoginAt)).toBe(true);
+      expect(isPendingLogin(req, { _id: USER_ID })).toBe(true);
+      const undated = { session: { pendingLoginId: USER_ID } };
+      expect(isPendingLogin(undated, { _id: USER_ID })).toBe(false);
+      expect(isPendingLogin(req, { _id: OTHER_USER_ID })).toBe(false);
+      expect(isPendingLogin(req, null)).toBe(false);
+      expect(isPendingLogin({}, { _id: USER_ID })).toBe(false);
+    });
+
+    it('locks a flow only at the failure limit inside the window', () => {
       const recent = new Date(Date.now() - 1000);
       const old = new Date(Date.now() - CODE_LOCKOUT_WINDOW_MS - 1000);
-
       const max = CODE_LOCKOUT_MAX_FAILURES;
+      const { LOGIN, RESET_PASSWORD } = SECURITY_CODE_PURPOSES;
+      const locked = (user) => isCodeLocked(user, LOGIN);
 
-      expect(isCodeLocked({ codeFailures: max, codeFailuresSince: recent })).toBe(true);
-      expect(isCodeLocked({ codeFailures: max - 1, codeFailuresSince: recent })).toBe(false);
-      expect(isCodeLocked({ codeFailures: max, codeFailuresSince: old })).toBe(false);
-      expect(isCodeLocked({})).toBe(false);
+      expect(locked({ codeFailures: max, codeFailuresSince: recent })).toBe(true);
+      expect(locked({ codeFailures: max - 1, codeFailuresSince: recent })).toBe(false);
+      expect(locked({ codeFailures: max, codeFailuresSince: old })).toBe(false);
+      expect(locked({})).toBe(false);
+      expect(isCodeLocked({ codeFailures: max, codeFailuresSince: recent }, RESET_PASSWORD)).toBe(
+        false
+      );
     });
 
     it('records a failure with one pipeline update that restarts an expired window', async () => {
@@ -134,7 +156,7 @@ describe('shared/security.js', () => {
       const db = createDb({ users: createCollection({ updateOne }) });
       const now = new Date();
 
-      await recordCodeFailure(db, USER_ID, now);
+      await recordCodeFailure(db, USER_ID, SECURITY_CODE_PURPOSES.LOGIN, now);
 
       expect(updateOne).toHaveBeenCalledTimes(1);
       const [filter, pipeline] = updateOne.mock.calls[0];
@@ -148,10 +170,10 @@ describe('shared/security.js', () => {
     it('checks a submitted code: ok, invalid (recorded), exhausted and locked', async () => {
       const updateOne = vi.fn().mockResolvedValue({ modifiedCount: 1 });
       const db = createDb({ users: createCollection({ updateOne }) });
-      const user = { _id: USER_ID };
-      const storedHash = hashCode('123456');
+      const user = { _id: USER_ID, securityCode: hashCode('123456') };
+      const purpose = SECURITY_CODE_PURPOSES.LOGIN;
 
-      const check = (target, code) => checkSubmittedCode(db, target, { code, storedHash });
+      const check = (target, code) => checkSubmittedCode(db, target, { code, purpose });
 
       expect(await check(user, '123456')).toBe(CODE_CHECK.OK);
       expect(updateOne).toHaveBeenCalledTimes(1);
@@ -284,9 +306,11 @@ describe('shared/security.js', () => {
         securityCodeExpires: new Date(Date.now() + SECURITY_CODE_EXPIRY_MS - 60 * 1000),
       };
 
-      expect(resendWaitSeconds(justIssued)).toBeGreaterThan(0);
-      expect(resendWaitSeconds(issuedLongAgo)).toBe(0);
-      expect(resendWaitSeconds({})).toBe(0);
+      const { LOGIN } = SECURITY_CODE_PURPOSES;
+
+      expect(resendWaitSeconds(justIssued, LOGIN)).toBeGreaterThan(0);
+      expect(resendWaitSeconds(issuedLongAgo, LOGIN)).toBe(0);
+      expect(resendWaitSeconds({}, LOGIN)).toBe(0);
     });
   });
 
@@ -315,6 +339,16 @@ describe('shared/security.js', () => {
     it('keeps the excluded session', async () => {
       writeSession(sessionDirState.dir, 'current', USER_ID);
       writeSession(sessionDirState.dir, 'old', USER_ID);
+
+      await destroyUserSessions(USER_ID, 'current');
+
+      expect(fs.readdirSync(sessionDirState.dir)).toEqual(['current.json']);
+    });
+
+    it('removes the pending sign-ins of the user but keeps the excluded one', async () => {
+      const pending = JSON.stringify({ pendingLoginId: USER_ID });
+      fs.writeFileSync(path.join(sessionDirState.dir, 'current.json'), pending);
+      fs.writeFileSync(path.join(sessionDirState.dir, 'old.json'), pending);
 
       await destroyUserSessions(USER_ID, 'current');
 

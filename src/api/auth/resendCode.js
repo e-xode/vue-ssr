@@ -5,6 +5,7 @@ import {
   createSecurityCode,
   getClientIp,
   hasPendingCode,
+  isPendingLogin,
   resendWaitSeconds,
 } from '#src/shared/security.js';
 import { logEvent } from '#src/shared/logger.js';
@@ -16,14 +17,18 @@ const SENDERS = {
   [SECURITY_CODE_PURPOSES.RESET_PASSWORD]: sendResetPasswordEmail,
 };
 
-function pendingPurpose(user) {
-  return Object.keys(SENDERS).find((purpose) => hasPendingCode(user, purpose)) ?? null;
+function answerCooldown(res, { purpose, email, waitSeconds }) {
+  if (purpose === SECURITY_CODE_PURPOSES.RESET_PASSWORD) {
+    return res.json({ status: 'code_sent', email });
+  }
+  return res.status(429).json({ error: 'error.auth.waitBeforeResend', waitSeconds });
 }
 
 export function setupResendCodeRoute(app, db) {
   app.post('/api/auth/resend-code', async (req, res) => {
     const email = readEmail(req.body.email);
     const locale = readString(req.body.locale);
+    const requestedPurpose = readString(req.body.purpose);
 
     if (!email) {
       return res.status(400).json({ error: 'error.auth.emailRequired' });
@@ -34,17 +39,20 @@ export function setupResendCodeRoute(app, db) {
       if (!(await assertNotBanned(db, res, { ip }))) return;
 
       const user = await db.collection('users').findOne({ email });
-      const purpose = pendingPurpose(user);
-      if (!purpose) {
+      const purpose = isPendingLogin(req, user)
+        ? SECURITY_CODE_PURPOSES.LOGIN
+        : SECURITY_CODE_PURPOSES.RESET_PASSWORD;
+      if (requestedPurpose === SECURITY_CODE_PURPOSES.LOGIN && purpose !== requestedPurpose) {
+        return res.status(401).json({ error: 'error.auth.signInAgain' });
+      }
+      if (!hasPendingCode(user, purpose)) {
         return res.json({ status: 'code_sent', email });
       }
 
       if (!(await assertNotBanned(db, res, { user }))) return;
 
-      const waitSeconds = resendWaitSeconds(user);
-      if (waitSeconds > 0) {
-        return res.status(429).json({ error: 'error.auth.waitBeforeResend', waitSeconds });
-      }
+      const waitSeconds = resendWaitSeconds(user, purpose);
+      if (waitSeconds > 0) return answerCooldown(res, { purpose, email, waitSeconds });
 
       const { code, fields } = createSecurityCode(purpose);
       await db.collection('users').updateOne({ _id: user._id }, { $set: fields });

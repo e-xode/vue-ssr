@@ -159,6 +159,7 @@
       "emailAndPasswordRequired": "Email et mot de passe requis",
       "invalidCredentials": "Identifiants invalides",
       "signinFailed": "La connexion a échoué",
+      "signInAgain": "Votre connexion a expiré. Veuillez vous reconnecter.",
       "blocked": "Votre compte a été bloqué",
       "userNotFound": "Utilisateur non trouvé",
       "codeExpired": "Code expiré",

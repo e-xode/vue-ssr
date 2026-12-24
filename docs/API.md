@@ -17,9 +17,9 @@ All endpoints live under `/api`, accept and return JSON, and rely on the session
   than the absolute lifetime (30 days); otherwise the answer is 401 `error.unauthorized` (403
   `error.auth.blocked` for a blocked account) and the session is destroyed. "Admin" additionally
   requires `type: "admin"` (403 `error.forbidden`).
-- **Security codes** are 6 digits, valid 10 minutes, 3 attempts per code. Ten wrong codes within an
-  hour lock code verification for the account until the hour has passed, even if new codes are
-  requested.
+- **Security codes** are 6 digits, valid 10 minutes, 3 attempts per code. Sign-in, password reset
+  and email change each have their own code and their own lock: ten wrong codes within an hour lock
+  that flow for the account until the hour has passed, even if new codes are requested.
 
 ## Rate limits (production only)
 
@@ -28,8 +28,8 @@ Window: 15 minutes, per client IP. Exceeding a limit answers 429 `error.rateLimi
 | Scope                                                                                | Requests |
 | ------------------------------------------------------------------------------------ | -------- |
 | `POST /api/auth/signup`                                                              | 5        |
-| `signin`, `verify-code`, `resend-code`, `forgot-password`, `reset-password`          | 10 each  |
-| `change-email`, `verify-email-change`, `change-password`                             | 20 each  |
+| `signin`, `verify-code`, `resend-code`, `forgot-password`, `reset-password`, shared  | 10       |
+| `change-email`, `verify-email-change`, `change-password`, shared                     | 20       |
 | `POST /api/contact`                                                                  | 3        |
 | Any `/api/*` request                                                                 | 300      |
 | Any other request (static files are served before the limiter and are not counted)   | 500      |
@@ -41,7 +41,7 @@ Window: 15 minutes, per client IP. Exceeding a limit answers 429 `error.rateLimi
 | POST   | `/api/auth/signup`              | Public  | `email, password, name, locale?, captchaToken` | `{ status: "verification_pending", email }` |
 | POST   | `/api/auth/signin`              | Public  | `email, password, locale?`        | `{ status: "verification_pending", email }` |
 | POST   | `/api/auth/verify-code`         | Public  | `email, code`                     | `{ status: "verified", user }`             |
-| POST   | `/api/auth/resend-code`         | Public  | `email, locale?`                  | `{ status: "code_sent", email }`           |
+| POST   | `/api/auth/resend-code`         | Public  | `email, locale?, purpose?`        | `{ status: "code_sent", email }`           |
 | POST   | `/api/auth/forgot-password`     | Public  | `email, locale?`                  | `{ status: "sent" }`                       |
 | POST   | `/api/auth/reset-password`      | Public  | `email, code, password`           | `{ status: "ok" }`                         |
 | POST   | `/api/auth/signout`             | Public  | none                              | `{ status: "success" }`                    |
@@ -50,8 +50,8 @@ Window: 15 minutes, per client IP. Exceeding a limit answers 429 `error.rateLimi
 | POST   | `/api/auth/avatar`              | Session | multipart, field `avatar`         | `{ avatar }`                               |
 | DELETE | `/api/auth/avatar`              | Session | none                              | `{ status: "ok" }`                         |
 | POST   | `/api/auth/change-password`     | Session | `currentPassword, newPassword`    | `{ status: "ok" }`                         |
-| POST   | `/api/auth/change-email`        | Session | `newEmail, locale?`               | `{ status: "ok" }`                         |
-| POST   | `/api/auth/verify-email-change` | Session | `code`                            | `{ status: "ok", email }`                  |
+| POST   | `/api/auth/change-email`        | Session | `newEmail, currentPassword, locale?` | `{ status: "ok" }`                      |
+| POST   | `/api/auth/verify-email-change` | Session | `code, locale?`                   | `{ status: "ok", email }`                  |
 
 Notes:
 
@@ -63,18 +63,24 @@ Notes:
   `signup`; it is ignored outside production.
 - **Sign-in** is two steps: the password, then the emailed code. Wrong credentials answer 401
   `error.auth.invalidCredentials`.
-- **verify-code** answers 401 `error.auth.invalidCode` for a wrong code (with `attempts`, the
-  number left), and the same error for an unknown address or an address with no pending login code,
-  so the endpoint does not reveal which accounts exist. Other answers: 400 `error.auth.codeExpired`,
-  429 `error.auth.tooManyAttempts`.
+- **verify-code** only works with the session cookie set by the `signin` or `signup` call that
+  accepted the password. It answers 401 `error.auth.invalidCode` for a wrong code (with `attempts`,
+  the number left), and the same error without that cookie, for an unknown address or for an address
+  with no pending login code. Other answers: 400 `error.auth.codeExpired`, 429
+  `error.auth.tooManyAttempts`.
 - **A code only works for what it was issued for.** A password-reset code is refused by
-  `verify-code`, and a login code is refused by `reset-password` (400
-  `error.auth.invalidResetRequest`).
-- **resend-code** re-issues the pending code (login or password reset) at most every 30 seconds
-  (429 `error.auth.waitBeforeResend` with `waitSeconds`) and always answers `code_sent` for an
-  unknown address.
+  `verify-code`, and a login code is refused by `reset-password`.
+- **reset-password** answers 400 `error.auth.invalidResetRequest` for every code failure: unknown
+  address, no pending code, wrong, expired or locked.
+- **resend-code** re-issues the login code for the browser that gave the password, otherwise the
+  password-reset code, at most every 30 seconds. With `purpose: "login"` it never falls back to the
+  reset code and answers 401 `error.auth.signInAgain` without a pending sign-in. During that delay a
+  login resend answers 429 `error.auth.waitBeforeResend` with `waitSeconds`; a reset resend answers
+  `code_sent`.
 - **forgot-password** always answers `sent`, whether the address exists, is blocked, or was sent a
   code less than 30 seconds ago.
+- **change-email** requires the current password (400 `error.auth.wrongPassword`).
+  **verify-email-change** sends a notice to the previous address.
 - **reset-password** signs the account out everywhere. **change-password** and
   **verify-email-change** end the other sessions and rotate the current one.
 - **Avatar**: JPEG, PNG or WebP, 2 MB maximum (413 `error.avatar.tooLarge`, 415

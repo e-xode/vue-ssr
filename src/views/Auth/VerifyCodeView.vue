@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth';
 import { useLocalePath } from '@/composables/useLocalePath';
 import { useApiError } from '@/composables/useApiError';
 import AuthShell from '@/components/AuthShell.vue';
+import { SECURITY_CODE_PURPOSES } from '@/shared/const';
 
 const { t } = useI18n();
 const { translateError } = useApiError();
@@ -132,7 +133,11 @@ async function handleResend() {
   isSubmitting.value = true;
   errorMessage.value = '';
 
-  const result = await authStore.resendCode({ email: email.value, locale: locale.value });
+  const result = await authStore.resendCode({
+    email: email.value,
+    locale: locale.value,
+    purpose: SECURITY_CODE_PURPOSES.LOGIN,
+  });
   isSubmitting.value = false;
 
   if (result.status === 'success') {

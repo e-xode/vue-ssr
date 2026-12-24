@@ -1,12 +1,19 @@
+import bcrypt from 'bcryptjs';
 import { requireAuth } from '../middleware.js';
-import { EMAIL_REGEX, SECURITY_CODE_EXPIRY_MS } from '#src/shared/const.js';
-import { generateSecurityCode, hashCode, sendEmailChangeCodeEmail } from '#src/shared/email.js';
+import {
+  EMAIL_NOTICE_MAX_WAIT_MS,
+  EMAIL_REGEX,
+  SECURITY_CODE_PURPOSES,
+} from '#src/shared/const.js';
+import { sendEmailChangeCodeEmail, sendEmailChangedNotice } from '#src/shared/email.js';
 import {
   checkSubmittedCode,
   CODE_CHECK,
-  CODE_FAILURES_UNSET,
+  createSecurityCode,
   destroyUserSessions,
+  LOGIN_CODE_UNSET,
   remainingCodeAttempts,
+  RESET_CODE_UNSET,
   startUserSession,
 } from '#src/shared/security.js';
 import { isDuplicateKeyError } from '#src/shared/dbHelpers.js';
@@ -14,22 +21,22 @@ import { logEvent } from '#src/shared/logger.js';
 import { readEmail, readString, readTrimmed } from '#src/shared/utils.js';
 import { deliverEmail } from '#src/api/emailDelivery.js';
 
-const ATTEMPTS_FIELD = 'pendingEmailCodeAttempts';
-
 const PENDING_EMAIL_UNSET = {
   pendingEmail: '',
   pendingEmailCode: '',
   pendingEmailCodeExpires: '',
-  [ATTEMPTS_FIELD]: '',
+  pendingEmailCodeAttempts: '',
 };
 
 const PENDING_EMAIL_PROJECTION = {
+  email: 1,
+  locale: 1,
   pendingEmail: 1,
   pendingEmailCode: 1,
   pendingEmailCodeExpires: 1,
-  [ATTEMPTS_FIELD]: 1,
-  codeFailures: 1,
-  codeFailuresSince: 1,
+  pendingEmailCodeAttempts: 1,
+  pendingEmailCodeFailures: 1,
+  pendingEmailCodeFailuresSince: 1,
 };
 
 const EMAIL_TAKEN = { status: 409, error: 'error.auth.emailAlreadyUsed' };
@@ -39,15 +46,32 @@ async function clearPendingEmail(db, userId) {
 }
 
 async function finalizeEmailChange(req, db, newEmail) {
-  await db
-    .collection('users')
-    .updateOne(
-      { _id: req.userId },
-      { $set: { email: newEmail }, $unset: { ...PENDING_EMAIL_UNSET, ...CODE_FAILURES_UNSET } }
-    );
+  await db.collection('users').updateOne(
+    { _id: req.userId },
+    {
+      $set: { email: newEmail },
+      $unset: { ...PENDING_EMAIL_UNSET, ...LOGIN_CODE_UNSET, ...RESET_CODE_UNSET },
+    }
+  );
 
   await destroyUserSessions(req.userId, req.sessionID);
   await startUserSession(req, req.userId, { createdAt: req.session.createdAt });
+}
+
+function giveUpAfter(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms, { success: false, error: 'timeout' }).unref();
+  });
+}
+
+async function notifyPreviousAddress(email, locale) {
+  const sending = sendEmailChangedNotice(email, locale);
+  const result = await Promise.race([sending, giveUpAfter(EMAIL_NOTICE_MAX_WAIT_MS)]);
+  if (!result?.success) console.error('Email changed notice failed:', result?.error);
+}
+
+async function isCurrentPassword(password, hash) {
+  return Boolean(hash) && bcrypt.compare(password, hash);
 }
 
 async function verifyEmailChangeCode(req, res, db, user, code) {
@@ -57,11 +81,8 @@ async function verifyEmailChangeCode(req, res, db, user, code) {
     return false;
   }
 
-  const outcome = await checkSubmittedCode(db, user, {
-    code,
-    storedHash: user.pendingEmailCode,
-    attemptsField: ATTEMPTS_FIELD,
-  });
+  const purpose = SECURITY_CODE_PURPOSES.EMAIL_CHANGE;
+  const outcome = await checkSubmittedCode(db, user, { code, purpose });
 
   if (outcome === CODE_CHECK.LOCKED || outcome === CODE_CHECK.EXHAUSTED) {
     if (outcome === CODE_CHECK.EXHAUSTED) await clearPendingEmail(db, req.userId);
@@ -72,7 +93,7 @@ async function verifyEmailChangeCode(req, res, db, user, code) {
   if (outcome === CODE_CHECK.INVALID) {
     res.status(401).json({
       error: 'error.auth.invalidCode',
-      attempts: remainingCodeAttempts(user[ATTEMPTS_FIELD]),
+      attempts: remainingCodeAttempts(user.pendingEmailCodeAttempts),
     });
     return false;
   }
@@ -83,15 +104,24 @@ async function verifyEmailChangeCode(req, res, db, user, code) {
 async function handleChangeEmail(req, res, db) {
   try {
     const normalizedEmail = readEmail(req.body.newEmail);
+    const currentPassword = readString(req.body.currentPassword);
     const locale = readString(req.body.locale);
 
     if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) {
       return res.status(400).json({ error: 'error.invalidEmail' });
     }
 
+    if (!currentPassword) {
+      return res.status(400).json({ error: 'error.missingFields' });
+    }
+
     const user = await db
       .collection('users')
-      .findOne({ _id: req.userId }, { projection: { email: 1 } });
+      .findOne({ _id: req.userId }, { projection: { email: 1, password: 1 } });
+
+    if (!(await isCurrentPassword(currentPassword, user.password))) {
+      return res.status(400).json({ error: 'error.auth.wrongPassword' });
+    }
 
     if (normalizedEmail === user.email) {
       return res.status(400).json({ error: 'error.auth.sameEmail' });
@@ -105,19 +135,11 @@ async function handleChangeEmail(req, res, db) {
       return res.status(EMAIL_TAKEN.status).json({ error: EMAIL_TAKEN.error });
     }
 
-    const code = generateSecurityCode();
+    const { code, fields } = createSecurityCode(SECURITY_CODE_PURPOSES.EMAIL_CHANGE);
 
-    await db.collection('users').updateOne(
-      { _id: req.userId },
-      {
-        $set: {
-          pendingEmail: normalizedEmail,
-          pendingEmailCode: hashCode(code),
-          pendingEmailCodeExpires: new Date(Date.now() + SECURITY_CODE_EXPIRY_MS),
-          [ATTEMPTS_FIELD]: 0,
-        },
-      }
-    );
+    await db
+      .collection('users')
+      .updateOne({ _id: req.userId }, { $set: { pendingEmail: normalizedEmail, ...fields } });
 
     const sending = sendEmailChangeCodeEmail(normalizedEmail, code, locale || 'en');
     if (!(await deliverEmail(res, sending))) return;
@@ -139,6 +161,7 @@ async function handleChangeEmail(req, res, db) {
 async function handleVerifyEmailChange(req, res, db) {
   try {
     const code = readTrimmed(req.body.code);
+    const locale = readString(req.body.locale);
 
     if (!code) {
       return res.status(400).json({ error: 'error.missingFields' });
@@ -172,6 +195,8 @@ async function handleVerifyEmailChange(req, res, db) {
       ip: req.ip,
       meta: { newEmail: user.pendingEmail },
     });
+
+    await notifyPreviousAddress(user.email, locale || user.locale || 'en');
 
     res.json({ status: 'ok', email: user.pendingEmail });
   } catch (err) {

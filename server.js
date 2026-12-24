@@ -61,7 +61,7 @@ if (isProduction) {
 setupSeoRoutes(app, { db, siteUrl });
 
 app.use(createSessionMiddleware({ isProduction, secret: process.env.COOKIE_SECRET }));
-app.use(createCors({ siteUrl, port }));
+app.use(createCors({ siteUrl, port, isProduction }));
 app.use(express.json());
 app.use(ensureRequestBody);
 
