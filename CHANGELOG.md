@@ -20,6 +20,12 @@
   returns `accept`, `reject` and `reopen` instead of `setConsent`, `getConsent`, `applyConsent` and
   `hasChoice`.
 
+### Fixed
+
+- **The session idle lifetime now is one.** The cookie was not renewed, so a session ended 7 days
+  after sign-in even when in use. It now ends after 7 days without a request; the 30-day absolute
+  lifetime is unchanged.
+
 ### Removed
 
 - The footer link to a Terms of Service page that did not exist, and its `footer.terms` key.

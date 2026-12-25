@@ -57,6 +57,7 @@ export function createSessionMiddleware({ isProduction, secret }) {
     },
     name: SESSION_COOKIE_NAME,
     resave: false,
+    rolling: true,
     saveUninitialized: false,
     secret: secret || SESSION_FALLBACK_SECRET,
   });

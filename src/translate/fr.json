@@ -449,7 +449,7 @@
         "cookies": {
           "title": "Cookies et stockage local",
           "p1": "Le site utilise :",
-          "i1": "un cookie de session (app.sid), uniquement quand vous vous inscrivez ou vous connectez. Il expire 7 jours après votre connexion, et la déconnexion met fin à la session ;",
+          "i1": "un cookie de session (app.sid), uniquement quand vous vous inscrivez ou vous connectez. Il expire après 7 jours sans visite, et au plus tard 30 jours après votre connexion ; la déconnexion met fin à la session ;",
           "i2": "le stockage local de votre navigateur, pour retenir votre langue et votre choix sur les cookies ;",
           "i3": "les cookies Google Analytics (_ga), uniquement si vous acceptez la mesure d'audience. Rien n'est demandé à Google Analytics avant cela, et un refus ultérieur supprime ces cookies ;",
           "i4": "Google reCAPTCHA, chargé quand vous vous inscrivez, vous connectez ou envoyez le formulaire de contact, pour bloquer les envois automatisés. Il peut déposer ses propres cookies, quel que soit votre choix sur la mesure d'audience.",

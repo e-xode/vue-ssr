@@ -50,7 +50,8 @@ server console. This never happens when `NODE_ENV=production`.
 
 - `express-session` with a file store under `logs/sessions/`; cookie `app.sid`, `HttpOnly`,
   `SameSite=Lax`, `Secure` in production.
-- **Idle lifetime** 7 days (cookie `maxAge`), **absolute lifetime** 30 days from sign-in.
+- **Idle lifetime** 7 days (cookie `maxAge`, renewed on every request), **absolute lifetime** 30 days
+  from sign-in.
 - The session id is regenerated when a code is verified (no session fixation) and rotated after a
   password or email change.
 - One function, `resolveSession()` in `src/api/middleware.js`, decides whether a session is valid
