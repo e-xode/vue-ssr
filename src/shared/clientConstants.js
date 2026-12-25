@@ -22,6 +22,7 @@ export const GA_CONSENT_DEFAULTS = {
   wait_for_update: CONSENT_WAIT_FOR_UPDATE_MS,
 };
 
+export const GA_TAG_OPTIONS = { send_page_view: false };
 export const GA_DISABLE_PREFIX = 'ga-disable-';
 
 export const GA_COOKIE_PATTERN = /^_ga(_|$)/;
