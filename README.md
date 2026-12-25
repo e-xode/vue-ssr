@@ -125,8 +125,7 @@ surprise newcomers. Read [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md); the short v
 
 Fork or clone the repository, then rename it: `APP_NAME` in `.env`, the `name` in `package.json`,
 the texts in `src/translate/`, the icons in `public/`, and the theme in `src/plugins/vuetify.js`.
-The repository also ships a [Claude Code](https://claude.com/claude-code) configuration (`CLAUDE.md`,
-`.claude/`) describing the conventions to AI assistants; delete it if you do not use it.
+`CLAUDE.md` summarizes the conventions for AI assistants; delete it if you do not use it.
 
 ## License
 

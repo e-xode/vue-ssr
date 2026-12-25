@@ -121,8 +121,7 @@ en résumé :
 
 Forkez ou clonez le dépôt, puis renommez-le : `APP_NAME` dans `.env`, le `name` de `package.json`,
 les textes de `src/translate/`, les icônes de `public/` et le thème dans `src/plugins/vuetify.js`.
-Le dépôt fournit aussi une configuration [Claude Code](https://claude.com/claude-code) (`CLAUDE.md`,
-`.claude/`) qui décrit les conventions aux assistants IA ; supprimez-la si vous ne l'utilisez pas.
+`CLAUDE.md` résume les conventions pour les assistants IA ; supprimez-le si vous ne l'utilisez pas.
 
 ## Licence
 

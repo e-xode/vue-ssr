@@ -13,7 +13,7 @@ Developers who start a server-rendered Vue 3 application and want a production-g
 `@e-xode/vue-ssr` is an open-source (MIT) Vue 3 SSR starter kit with authentication, i18n (EN/FR), an admin panel, a contact form and a MongoDB backend, published on npm and GitHub by E-XODE. Success is developer adoption: stars, installs, forks, and inbound interest in E-XODE's services. The shipped UI exists to be a coherent base that a forker inherits and extends, not a themed showcase.
 
 ## Positioning
-A starter kit that ships a curated Claude Code configuration (agent fleet, skill library, path-scoped rules, single-command validation) alongside the code, so it is ready for AI pair programming from the first commit.
+A small, production-grade server-rendered Vue 3 base: authentication, i18n, admin panel and MongoDB already wired, with one command that runs every check.
 
 ## Operating Context
 Two surfaces. Public, indexed pages (home, contact) that present the kit. Noindex application surfaces (authentication, account, dashboard, admin) that demonstrate the flows a forker will build on. Every page is server-rendered and hydrated, locale-prefixed (`/en`, `/fr`), and themed light or dark. The app runs on port 3002 in development.
