@@ -42,10 +42,15 @@
     display: inline-flex;
     align-items: center;
     min-height: $spacing-unit * 5.5;
+    margin-top: $spacing-sm;
     border-radius: $border-radius-sm;
     font-size: $font-size-sm;
     color: rgb(var(--v-theme-primary));
     text-decoration: underline;
+
+    &:hover {
+      text-decoration-thickness: $border-width-hairline * 2;
+    }
 
     &:focus-visible {
       outline: $border-width-hairline * 2 solid rgb(var(--v-theme-primary));
