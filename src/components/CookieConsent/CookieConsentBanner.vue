@@ -1,32 +1,28 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useConsent } from '@/composables/useConsent';
 
 const { t } = useI18n();
-const { setConsent, hasChoice } = useConsent();
+const { hasChosen, init, accept, reject, syncFromStorage } = useConsent();
 
-const visible = ref(false);
+const mounted = ref(false);
 
 onMounted(() => {
-  visible.value = !hasChoice();
+  mounted.value = true;
+  init();
+  window.addEventListener('storage', syncFromStorage);
 });
 
-function accept() {
-  setConsent('granted');
-  visible.value = false;
-}
-
-function decline() {
-  setConsent('denied');
-  visible.value = false;
-}
+onUnmounted(() => {
+  window.removeEventListener('storage', syncFromStorage);
+});
 </script>
 
 <template>
   <Transition name="cookie-consent">
     <div
-      v-if="visible"
+      v-if="mounted && !hasChosen"
       class="cookie-consent"
       role="dialog"
       aria-modal="false"
@@ -47,7 +43,7 @@ function decline() {
           size="large"
           rounded="lg"
           class="cookie-consent__btn"
-          @click="decline"
+          @click="reject"
         >
           {{ t('component.cookieConsent.refuse') }}
         </v-btn>

@@ -2,6 +2,7 @@ import { createRouter, createMemoryHistory, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth';
 import { LOCALE_CODES, LOCALE_ROUTE_REGEX, DEFAULT_LOCALE } from '@/shared/const';
 import { pageSlugs } from '@/shared/localizedRoutes';
+import { ANCHOR_SCROLL_OFFSET_PX } from '@/shared/clientConstants';
 
 function pageRoute(name) {
   const [path, ...alias] = pageSlugs(name);
@@ -153,6 +154,16 @@ const localeRoutes = [
       keywords: 'meta.contact.keywords',
     },
   },
+  {
+    ...pageRoute('Privacy'),
+    component: () => import('@/views/Legal/PrivacyView.vue'),
+    meta: {
+      layout: 'public',
+      title: 'meta.privacy.title',
+      description: 'meta.privacy.description',
+      keywords: 'meta.privacy.keywords',
+    },
+  },
 ];
 
 const routes = [
@@ -201,7 +212,7 @@ export const createAppRouter = ({ pinia, hydrated = false } = {}) => {
     routes,
     scrollBehavior(to, from, savedPosition) {
       if (savedPosition) return savedPosition;
-      if (to.hash) return { el: to.hash };
+      if (to.hash) return { el: to.hash, top: ANCHOR_SCROLL_OFFSET_PX };
       return { top: 0 };
     },
   });

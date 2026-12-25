@@ -52,7 +52,8 @@
     flex-direction: column;
     gap: $spacing-md;
 
-    a {
+    a,
+    .app-footer__consent {
       font-size: $font-size-sm;
       color: rgba(var(--v-theme-on-background), 0.7);
       text-decoration: none;
@@ -62,6 +63,15 @@
         color: rgb(var(--v-theme-primary));
       }
     }
+  }
+
+  &__consent {
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
   }
 
   &__bottom {

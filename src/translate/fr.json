@@ -32,7 +32,7 @@
     "legal": "Mentions légales",
     "links": "Liens",
     "privacy": "Politique de confidentialité",
-    "terms": "Conditions d'utilisation"
+    "manageCookies": "Gérer les cookies"
   },
   "index": {
     "hero": {
@@ -145,6 +145,11 @@
       "logs": {
         "title": "Journaux d'activité"
       }
+    },
+    "privacy": {
+      "title": "Politique de confidentialité",
+      "description": "Ce que ce site enregistre, pourquoi, pendant combien de temps, et comment le faire supprimer.",
+      "keywords": "confidentialité, données personnelles, cookies"
     }
   },
   "error": {
@@ -407,9 +412,67 @@
   "component": {
     "cookieConsent": {
       "accept": "Accepter",
-      "description": "Nous utilisons des cookies pour mesurer l'audience et améliorer votre expérience. Vous pouvez accepter ou refuser.",
+      "description": "Les cookies de mesure d'audience (Google Analytics) ne sont utilisés que si vous acceptez. Vous pouvez changer d'avis à tout moment depuis le bas des pages publiques.",
       "refuse": "Refuser",
       "title": "Cookies"
+    }
+  },
+  "legal": {
+    "toc": "Sommaire",
+    "updated": "Dernière mise à jour :",
+    "contactCta": "Nous contacter",
+    "privacy": {
+      "title": "Politique de confidentialité",
+      "intro": "Ce que ce site enregistre à votre sujet, pourquoi, et les choix dont vous disposez.",
+      "sections": {
+        "publisher": {
+          "title": "Qui sommes-nous",
+          "p1": "Ce site est la démonstration du Vue SSR Starter Kit, édité par E-XODE (https://www.e-xode.net). Pour toute question sur cette politique ou sur vos données, utilisez la page de contact."
+        },
+        "data": {
+          "title": "Ce que nous enregistrons",
+          "p1": "Uniquement ce dont le site a besoin pour fonctionner :",
+          "i1": "votre compte : nom, adresse e-mail et mot de passe (conservé uniquement sous forme d'empreinte) ;",
+          "i2": "vos 50 dernières connexions, avec leur date et l'adresse IP ;",
+          "i3": "les événements de sécurité, comme une inscription ou une connexion refusée, avec l'adresse IP et l'adresse e-mail concernées, ainsi que les adresses IP que nous avons bloquées ;",
+          "i4": "quand vous utilisez le formulaire de contact : votre message nous parvient par e-mail, et votre nom, votre adresse e-mail et votre adresse IP sont aussi conservés dans le journal de sécurité ;",
+          "i5": "votre photo de profil, si vous en ajoutez une. Toute personne qui connaît son adresse peut la voir."
+        },
+        "usage": {
+          "title": "Pourquoi nous les utilisons",
+          "p1": "Ces données nous servent à :",
+          "i1": "créer votre compte et vous connecter, avec un code envoyé par e-mail ;",
+          "i2": "protéger les comptes et le site contre les abus ;",
+          "i3": "répondre à vos messages ;",
+          "i4": "mesurer l'audience du site, uniquement si vous l'acceptez."
+        },
+        "cookies": {
+          "title": "Cookies et stockage local",
+          "p1": "Le site utilise :",
+          "i1": "un cookie de session (app.sid), uniquement quand vous vous inscrivez ou vous connectez. Il expire 7 jours après votre connexion, et la déconnexion met fin à la session ;",
+          "i2": "le stockage local de votre navigateur, pour retenir votre langue et votre choix sur les cookies ;",
+          "i3": "les cookies Google Analytics (_ga), uniquement si vous acceptez la mesure d'audience. Rien n'est demandé à Google Analytics avant cela, et un refus ultérieur supprime ces cookies ;",
+          "i4": "Google reCAPTCHA, chargé quand vous vous inscrivez, vous connectez ou envoyez le formulaire de contact, pour bloquer les envois automatisés. Il peut déposer ses propres cookies, quel que soit votre choix sur la mesure d'audience.",
+          "p2": "Vous pouvez changer votre choix à tout moment avec « Gérer les cookies »."
+        },
+        "providers": {
+          "title": "Qui d'autre reçoit des données",
+          "p1": "Nous ne vendons pas vos données. Ces prestataires en traitent une partie pour nous :",
+          "i1": "l'hébergeur du serveur et de la base de données ;",
+          "i2": "le service d'envoi qui achemine les codes de connexion et les messages de contact ;",
+          "i3": "Google, pour reCAPTCHA et, si vous acceptez, Google Analytics. Google peut traiter des données hors de l'Union européenne."
+        },
+        "retention": {
+          "title": "Combien de temps nous les conservons",
+          "p1": "Les événements de sécurité sont supprimés au bout de 90 jours. Les adresses IP bloquées sont conservées jusqu'à leur déblocage. Votre compte et l'historique de connexion sont conservés tant que le compte existe ; la suppression du compte entraîne celle de sa photo et des événements qui lui sont rattachés.",
+          "p2": "Google Analytics conserve les données d'audience détaillées 14 mois au plus."
+        },
+        "rights": {
+          "title": "Vos droits",
+          "p1": "Vous pouvez nous demander une copie de vos données, leur rectification ou leur suppression. Vous pouvez déjà modifier votre nom, votre adresse e-mail, votre mot de passe et votre photo depuis la page de votre compte.",
+          "p2": "Envoyez votre demande via la page de contact. Vous pouvez aussi saisir votre autorité de protection des données (en France, la CNIL)."
+        }
+      }
     }
   }
 }

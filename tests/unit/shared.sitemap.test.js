@@ -30,6 +30,7 @@ describe('shared/sitemap.js', () => {
     expect(entries[0].paths.en).toBe('/en');
     expect(entries[0].priority).toBe('1.0');
     expect(entries[1].paths.fr).toBe('/fr/contact');
+    expect(entries.map((entry) => entry.paths.en)).toContain('/en/privacy');
     expect(entries[0].lastmod).toBeUndefined();
   });
 

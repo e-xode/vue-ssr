@@ -2,7 +2,7 @@ import './style.css';
 
 import { createApp } from './main';
 import { LOCALE_CODES } from '@/shared/const';
-import { initAnalytics, trackPageView } from '@/shared/analytics';
+import { excludeBeforeEntering, initAnalytics, trackNavigation } from '@/shared/analytics';
 import { buildTitle } from '@/shared/title';
 import { readSsrState } from '@/shared/ssrState';
 import { APP_NAME_META_SELECTOR } from '@/shared/clientConstants';
@@ -28,14 +28,18 @@ function syncTitle(route) {
   return title;
 }
 
-initAnalytics();
+router.beforeResolve((to) => {
+  excludeBeforeEntering(to);
+});
 
-router.afterEach((to) => {
+router.afterEach((to, from, failure) => {
+  if (failure) return;
   syncLocale(to);
-  trackPageView(to.fullPath, syncTitle(to));
+  trackNavigation(to, from, syncTitle(to));
 });
 
 router.isReady().then(() => {
   syncLocale(router.currentRoute.value);
+  initAnalytics();
   app.mount('#app');
 });

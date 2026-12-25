@@ -7,6 +7,7 @@ export const DEFAULT_LOCALE = KIT_DEFAULT_LOCALE;
 export const PAGES = [
   { name: 'Index', slugs: { en: '', fr: '' } },
   { name: 'Contact', slugs: { en: 'contact', fr: 'contact' } },
+  { name: 'Privacy', slugs: { en: 'privacy', fr: 'privacy' } },
 ];
 
 function trimSlashes(value) {
