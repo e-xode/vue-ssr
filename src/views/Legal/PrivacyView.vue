@@ -99,12 +99,7 @@ const updatedLabel = computed(() =>
           </v-btn>
         </section>
 
-        <v-btn
-          variant="flat"
-          color="primary"
-          class="legal-page__cta"
-          :to="localePath('/contact')"
-        >
+        <v-btn variant="flat" color="primary" class="legal-page__cta" :to="localePath('/contact')">
           {{ t('legal.contactCta') }}
         </v-btn>
       </article>
