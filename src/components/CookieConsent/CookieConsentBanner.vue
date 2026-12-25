@@ -1,32 +1,52 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useConsent } from '@/composables/useConsent';
+import { useLocalePath } from '@/composables/useLocalePath';
 
 const { t } = useI18n();
-const { setConsent, hasChoice } = useConsent();
+const { localePath } = useLocalePath();
+const { hasChosen, init, accept, reject, syncFromStorage } = useConsent();
 
-const visible = ref(false);
+const mounted = ref(false);
+const isVisible = computed(() => mounted.value && !hasChosen.value);
+const banner = ref(null);
+const bannerHeight = ref(0);
+let bannerObserver = null;
+
+function stopObservingBanner() {
+  bannerObserver?.disconnect();
+  bannerObserver = null;
+}
+
+function observeBanner(element) {
+  stopObservingBanner();
+  if (!element) return;
+  bannerObserver = new ResizeObserver(() => {
+    bannerHeight.value = element.offsetHeight;
+  });
+  bannerObserver.observe(element, { box: 'border-box' });
+}
+
+watch(banner, observeBanner, { flush: 'post' });
 
 onMounted(() => {
-  visible.value = !hasChoice();
+  mounted.value = true;
+  init();
+  window.addEventListener('storage', syncFromStorage);
 });
 
-function accept() {
-  setConsent('granted');
-  visible.value = false;
-}
-
-function decline() {
-  setConsent('denied');
-  visible.value = false;
-}
+onUnmounted(() => {
+  stopObservingBanner();
+  window.removeEventListener('storage', syncFromStorage);
+});
 </script>
 
 <template>
   <Transition name="cookie-consent">
     <div
-      v-if="visible"
+      v-if="isVisible"
+      ref="banner"
       class="cookie-consent"
       role="dialog"
       aria-modal="false"
@@ -39,6 +59,9 @@ function decline() {
         <p class="cookie-consent__description">
           {{ t('component.cookieConsent.description') }}
         </p>
+        <router-link class="cookie-consent__link" :to="localePath('/privacy')">
+          {{ t('footer.privacy') }}
+        </router-link>
       </div>
 
       <div class="cookie-consent__actions">
@@ -47,7 +70,7 @@ function decline() {
           size="large"
           rounded="lg"
           class="cookie-consent__btn"
-          @click="decline"
+          @click="reject"
         >
           {{ t('component.cookieConsent.refuse') }}
         </v-btn>
@@ -64,6 +87,12 @@ function decline() {
       </div>
     </div>
   </Transition>
+  <div
+    v-if="isVisible"
+    class="cookie-consent-spacer"
+    :style="{ '--cookie-consent-height': `${bannerHeight}px` }"
+    aria-hidden="true"
+  />
 </template>
 
 <style lang="scss" scoped src="./CookieConsentBanner.scss"></style>

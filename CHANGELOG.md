@@ -1,5 +1,35 @@
 # Changelog
 
+## 5.8.0
+
+### Added
+
+- **Privacy page** at `/{locale}/privacy`, listed in the sitemap: what the application records, why, for
+  how long, and who else receives it. ⚠️ The text describes the demo site and names E-XODE: a fork
+  rewrites `legal.privacy.*` for its own publisher, providers and retention.
+- **"Cookie settings" button** in the public footer and on the privacy page, to change an earlier choice.
+
+### Changed
+
+- **Nothing is requested from Google Analytics before the visitor accepts.** Accepting grants
+  `analytics_storage` only; refusing removes the `_ga` cookies. An earlier "accept" is kept.
+- **One `page_view` per navigation**, sent by the application with the path alone (no query or
+  hash). Failed navigations and admin pages are not tracked. In the Google Analytics property, turn
+  off page views based on browser history events, or views are counted twice.
+- ⚠️ `trackPageView` is replaced by `trackNavigation(to, from, title)`, and `useConsent()` now
+  returns `accept`, `reject` and `reopen` instead of `setConsent`, `getConsent`, `applyConsent` and
+  `hasChoice`.
+
+### Fixed
+
+- **The session idle lifetime now is one.** The cookie was not renewed, so a session ended 7 days
+  after sign-in even when in use. It now ends after 7 days without a request; the 30-day absolute
+  lifetime is unchanged.
+
+### Removed
+
+- The footer link to a Terms of Service page that did not exist, and its `footer.terms` key.
+
 ## 5.7.0
 
 ### Security

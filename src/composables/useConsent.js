@@ -1,40 +1,42 @@
-const STORAGE_KEY = 'cookie-consent';
+import { ref, computed } from 'vue';
+import { disableAnalytics, enableAnalytics } from '@/shared/analytics';
+import { readStoredConsent, writeStoredConsent } from '@/shared/consentStorage';
+import { CONSENT_DENIED, CONSENT_GRANTED, CONSENT_KEY } from '@/shared/clientConstants';
 
-const CONSENT_SIGNALS = ['ad_storage', 'ad_user_data', 'ad_personalization', 'analytics_storage'];
+const state = ref(null);
+
+function syncFromStorage(event) {
+  if (event.key !== CONSENT_KEY && event.key !== null) return;
+  state.value = readStoredConsent();
+  if (state.value === CONSENT_GRANTED) {
+    enableAnalytics();
+  } else {
+    disableAnalytics();
+  }
+}
 
 export function useConsent() {
-  function getConsent() {
-    if (typeof window === 'undefined') return null;
-    try {
-      const value = window.localStorage.getItem(STORAGE_KEY);
-      return value === 'granted' || value === 'denied' ? value : null;
-    } catch (err) {
-      console.error(err);
-      return null;
-    }
+  const hasChosen = computed(() => state.value !== null);
+
+  function init() {
+    state.value = readStoredConsent();
   }
 
-  function applyConsent(value) {
-    if (typeof window === 'undefined' || typeof window.gtag !== 'function') return;
-    const state = value === 'granted' ? 'granted' : 'denied';
-    const update = {};
-    for (const signal of CONSENT_SIGNALS) update[signal] = state;
-    window.gtag('consent', 'update', update);
+  function accept() {
+    writeStoredConsent(CONSENT_GRANTED);
+    state.value = CONSENT_GRANTED;
+    enableAnalytics();
   }
 
-  function setConsent(value) {
-    if (typeof window === 'undefined') return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, value);
-    } catch (err) {
-      console.error(err);
-    }
-    applyConsent(value);
+  function reject() {
+    writeStoredConsent(CONSENT_DENIED);
+    state.value = CONSENT_DENIED;
+    disableAnalytics();
   }
 
-  function hasChoice() {
-    return getConsent() !== null;
+  function reopen() {
+    state.value = null;
   }
 
-  return { getConsent, setConsent, applyConsent, hasChoice };
+  return { state, hasChosen, init, accept, reject, reopen, syncFromStorage };
 }

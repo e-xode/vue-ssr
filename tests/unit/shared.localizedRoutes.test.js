@@ -27,6 +27,7 @@ describe('shared/localizedRoutes.js', () => {
   it('builds the localized path of a page', () => {
     expect(localizedPath('Index', 'fr')).toBe('/fr');
     expect(localizedPath('Contact', 'en')).toBe('/en/contact');
+    expect(localizedPath('Privacy', 'fr')).toBe('/fr/privacy');
   });
 
   it('falls back to the default locale and returns null for unknown pages', () => {

@@ -1,10 +1,12 @@
 <script setup>
 import { useI18n } from 'vue-i18n';
 import { useLocalePath } from '@/composables/useLocalePath';
+import { useConsent } from '@/composables/useConsent';
 import { mdiHome } from '@mdi/js';
 
 const { t } = useI18n();
 const { localePath } = useLocalePath();
+const { reopen } = useConsent();
 const currentYear = new Date().getFullYear();
 const appVersion = __APP_VERSION__;
 </script>
@@ -57,9 +59,9 @@ const appVersion = __APP_VERSION__;
               </router-link>
             </li>
             <li>
-              <router-link :to="localePath('/terms')">
-                {{ t('footer.terms') }}
-              </router-link>
+              <button type="button" class="app-footer__consent" @click="reopen">
+                {{ t('footer.manageCookies') }}
+              </button>
             </li>
           </ul>
         </v-col>

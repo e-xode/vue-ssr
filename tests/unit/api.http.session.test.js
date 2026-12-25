@@ -1,5 +1,10 @@
+import express from 'express';
 import { describe, it, expect } from 'vitest';
-import { assertProductionSecret, isStrongSessionSecret } from '#src/api/http/session.js';
+import {
+  assertProductionSecret,
+  createSessionMiddleware,
+  isStrongSessionSecret,
+} from '#src/api/http/session.js';
 import { SESSION_FALLBACK_SECRET } from '#src/api/http/constants.js';
 
 const STRONG_SECRET = 'a'.repeat(16) + 'b'.repeat(16);
@@ -46,6 +51,36 @@ describe('api/http/session.js', () => {
       expect(() =>
         assertProductionSecret({ NODE_ENV: 'production', COOKIE_SECRET: STRONG_SECRET })
       ).not.toThrow();
+    });
+  });
+
+  describe('createSessionMiddleware', () => {
+    it('renews the cookie on each request of a signed-in session and sets none otherwise', async () => {
+      const app = express();
+      app.use(createSessionMiddleware({ isProduction: false, secret: STRONG_SECRET }));
+      app.get('/sign-in', (req, res) => {
+        req.session.userId = 'user-id';
+        res.end();
+      });
+      app.get('/read', (req, res) => res.end());
+      app.get('/sign-out', (req, res) => req.session.destroy(() => res.end()));
+      const server = app.listen(0);
+      const base = `http://127.0.0.1:${server.address().port}`;
+
+      try {
+        const anonymous = await fetch(`${base}/read`);
+        expect(anonymous.headers.get('set-cookie')).toBeNull();
+
+        const signedIn = await fetch(`${base}/sign-in`);
+        const cookie = signedIn.headers.get('set-cookie').split(';')[0];
+        const next = await fetch(`${base}/read`, { headers: { cookie } });
+        expect(next.headers.get('set-cookie')).toContain(cookie);
+        expect(next.headers.get('set-cookie')).toContain('Expires=');
+
+        await fetch(`${base}/sign-out`, { headers: { cookie } });
+      } finally {
+        server.close();
+      }
     });
   });
 });

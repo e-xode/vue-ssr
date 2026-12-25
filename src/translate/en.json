@@ -32,7 +32,7 @@
     "legal": "Legal",
     "links": "Links",
     "privacy": "Privacy Policy",
-    "terms": "Terms of Service"
+    "manageCookies": "Cookie settings"
   },
   "index": {
     "hero": {
@@ -145,6 +145,11 @@
       "logs": {
         "title": "Activity Logs"
       }
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "description": "What this site records, why, for how long, and how to have it deleted.",
+      "keywords": "privacy, personal data, cookies"
     }
   },
   "error": {
@@ -407,9 +412,67 @@
   "component": {
     "cookieConsent": {
       "accept": "Accept",
-      "description": "We use cookies to measure audience and improve your experience. You can accept or decline.",
+      "description": "Audience measurement cookies (Google Analytics) are used only if you accept. You can change your choice at any time from the bottom of the public pages.",
       "refuse": "Decline",
       "title": "Cookies"
+    }
+  },
+  "legal": {
+    "toc": "On this page",
+    "updated": "Last updated:",
+    "contactCta": "Contact us",
+    "privacy": {
+      "title": "Privacy Policy",
+      "intro": "What this site records about you, why, and the choices you have.",
+      "sections": {
+        "publisher": {
+          "title": "Who we are",
+          "p1": "This site is the demo of the Vue SSR Starter Kit, published by E-XODE (https://www.e-xode.net). For any question about this policy or your data, use the contact page."
+        },
+        "data": {
+          "title": "What we record",
+          "p1": "Only what the site needs to work:",
+          "i1": "your account: name, email address and password (stored only as a hash);",
+          "i2": "your last 50 sign-ins, with their date and IP address;",
+          "i3": "security events, such as a sign-up or a failed sign-in, with the IP address and email address concerned, and the IP addresses we have blocked;",
+          "i4": "when you use the contact form: your message reaches us by email, and your name, email address and IP address are also kept in the security log;",
+          "i5": "your profile picture, if you add one. Anyone who has its address can view it."
+        },
+        "usage": {
+          "title": "Why we use it",
+          "p1": "We use this data to:",
+          "i1": "create your account and sign you in, with a code sent by email;",
+          "i2": "protect accounts and the site against abuse;",
+          "i3": "answer your messages;",
+          "i4": "measure the audience of the site, only if you accept."
+        },
+        "cookies": {
+          "title": "Cookies and local storage",
+          "p1": "The site uses:",
+          "i1": "a session cookie (app.sid), only when you sign up or sign in. It expires after 7 days without a visit, and at most 30 days after you sign in; signing out ends the session;",
+          "i2": "your browser's local storage, to remember your language and your cookie choice;",
+          "i3": "Google Analytics cookies (_ga), only if you accept audience measurement. Nothing is requested from Google Analytics before that, and refusing later removes these cookies;",
+          "i4": "Google reCAPTCHA, which loads when you sign up, sign in or send the contact form, to block automated submissions. It may set its own cookies, whatever your audience measurement choice.",
+          "p2": "You can change your choice at any time with “Cookie settings”."
+        },
+        "providers": {
+          "title": "Who else receives data",
+          "p1": "We do not sell your data. These providers process some of it for us:",
+          "i1": "the company that hosts the server and the database;",
+          "i2": "the email delivery service that sends sign-in codes and contact messages;",
+          "i3": "Google, for reCAPTCHA and, if you accept, Google Analytics. Google may process data outside the European Union."
+        },
+        "retention": {
+          "title": "How long we keep it",
+          "p1": "Security events are deleted after 90 days. Blocked IP addresses are kept until they are unblocked. Your account and sign-in history are kept as long as the account exists; deleting the account also deletes its picture and the events linked to it.",
+          "p2": "Google Analytics keeps the detailed audience data for 14 months at most."
+        },
+        "rights": {
+          "title": "Your rights",
+          "p1": "You can ask us for a copy of your data, to correct it or to delete it. You can already change your name, email address, password and picture on your account page.",
+          "p2": "Send your request through the contact page. You can also lodge a complaint with your data protection authority (in France, the CNIL)."
+        }
+      }
     }
   }
 }

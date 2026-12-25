@@ -79,6 +79,16 @@ describe('router.js', () => {
     expect(contactRoute?.meta?.layout).toBe('public');
   });
 
+  it('should have an indexable public privacy route', () => {
+    const resolved = router.resolve('/fr/privacy');
+
+    expect(resolved.name).toBe('Privacy');
+    expect(resolved.meta.layout).toBe('public');
+    expect(resolved.meta.title).toBe('meta.privacy.title');
+    expect(resolved.meta.description).toBe('meta.privacy.description');
+    expect(resolved.meta.robots).toBeUndefined();
+  });
+
   it('routes should have valid components', () => {
     const routes = router.getRoutes();
 
