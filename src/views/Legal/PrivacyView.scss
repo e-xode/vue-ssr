@@ -1,14 +1,22 @@
 $toc-width: $spacing-unit * 30;
 $toc-link-min-height: $spacing-unit * 5.5;
 $article-measure: 70ch;
+$layout-max-width: calc($toc-width + $spacing-2xl + $article-measure);
 
 .legal-page {
   padding-top: $spacing-xl;
   padding-bottom: $section-py-sm;
 
+  &__header,
+  &__layout {
+    @include respond-to('lg') {
+      max-width: $layout-max-width;
+      margin-inline: auto;
+    }
+  }
+
   &__header {
-    max-width: $container-md;
-    margin: 0 auto $spacing-xl;
+    margin-bottom: $spacing-xl;
   }
 
   &__title {
@@ -34,7 +42,6 @@ $article-measure: 70ch;
 
     @include respond-to('lg') {
       grid-template-columns: $toc-width minmax(0, $article-measure);
-      justify-content: center;
       align-items: start;
       gap: $spacing-2xl;
     }
@@ -72,6 +79,9 @@ $article-measure: 70ch;
     display: flex;
     align-items: center;
     min-height: $toc-link-min-height;
+    margin-inline: -$spacing-sm;
+    padding: $spacing-unit * 1.5 $spacing-sm;
+    border-radius: $border-radius-sm;
     font-size: $font-size-sm;
     line-height: $line-height-snug;
     color: rgba(var(--v-theme-on-background), 0.7);
@@ -84,6 +94,10 @@ $article-measure: 70ch;
       color: rgb(var(--v-theme-primary));
       text-decoration: underline;
     }
+
+    &:focus-visible {
+      outline: $border-width-hairline * 2 solid rgb(var(--v-theme-primary));
+    }
   }
 
   &__article {
@@ -91,7 +105,12 @@ $article-measure: 70ch;
     font-size: $font-size-base;
     line-height: $line-height-relaxed;
     color: rgb(var(--v-theme-on-background));
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+  }
+
+  &__url {
+    display: inline-block;
+    max-width: 100%;
   }
 
   &__updated {

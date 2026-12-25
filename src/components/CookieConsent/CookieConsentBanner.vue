@@ -1,12 +1,34 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useConsent } from '@/composables/useConsent';
+import { useLocalePath } from '@/composables/useLocalePath';
 
 const { t } = useI18n();
+const { localePath } = useLocalePath();
 const { hasChosen, init, accept, reject, syncFromStorage } = useConsent();
 
 const mounted = ref(false);
+const isVisible = computed(() => mounted.value && !hasChosen.value);
+const banner = ref(null);
+const bannerHeight = ref(0);
+let bannerObserver = null;
+
+function stopObservingBanner() {
+  bannerObserver?.disconnect();
+  bannerObserver = null;
+}
+
+function observeBanner(element) {
+  stopObservingBanner();
+  if (!element) return;
+  bannerObserver = new ResizeObserver(() => {
+    bannerHeight.value = element.offsetHeight;
+  });
+  bannerObserver.observe(element, { box: 'border-box' });
+}
+
+watch(banner, observeBanner, { flush: 'post' });
 
 onMounted(() => {
   mounted.value = true;
@@ -15,6 +37,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  stopObservingBanner();
   window.removeEventListener('storage', syncFromStorage);
 });
 </script>
@@ -22,7 +45,8 @@ onUnmounted(() => {
 <template>
   <Transition name="cookie-consent">
     <div
-      v-if="mounted && !hasChosen"
+      v-if="isVisible"
+      ref="banner"
       class="cookie-consent"
       role="dialog"
       aria-modal="false"
@@ -35,6 +59,9 @@ onUnmounted(() => {
         <p class="cookie-consent__description">
           {{ t('component.cookieConsent.description') }}
         </p>
+        <router-link class="cookie-consent__link" :to="localePath('/privacy')">
+          {{ t('footer.privacy') }}
+        </router-link>
       </div>
 
       <div class="cookie-consent__actions">
@@ -60,6 +87,12 @@ onUnmounted(() => {
       </div>
     </div>
   </Transition>
+  <div
+    v-if="isVisible"
+    class="cookie-consent-spacer"
+    :style="{ '--cookie-consent-height': `${bannerHeight}px` }"
+    aria-hidden="true"
+  />
 </template>
 
 <style lang="scss" scoped src="./CookieConsentBanner.scss"></style>

@@ -30,6 +30,10 @@ function toBlock(section) {
 
 const blocks = PRIVACY_SECTIONS.map(toBlock);
 
+function splitUrls(text) {
+  return text.split(/(\S*:\/\/\S*)/);
+}
+
 const updatedLabel = computed(() =>
   new Intl.DateTimeFormat(locale.value, { dateStyle: 'long', timeZone: 'UTC' }).format(
     new Date(LAST_UPDATED)
@@ -78,7 +82,10 @@ const updatedLabel = computed(() =>
             {{ t(block.title) }}
           </h2>
           <p v-for="key in block.paragraphs" :key="key" class="legal-page__text">
-            {{ t(key) }}
+            <template v-for="(part, index) in splitUrls(t(key))" :key="index">
+              <span v-if="index % 2" class="legal-page__url">{{ part }}</span>
+              <template v-else>{{ part }}</template>
+            </template>
           </p>
           <ul v-if="block.items.length" class="legal-page__list">
             <li v-for="key in block.items" :key="key">
@@ -91,7 +98,7 @@ const updatedLabel = computed(() =>
           <v-btn
             v-if="block.cookieSettings"
             variant="outlined"
-            color="primary"
+            color="secondary"
             class="legal-page__cookie-settings"
             @click="reopen"
           >
