@@ -125,7 +125,7 @@ never add it to `required_status_checks`. The PR gate is `deps-review`. Call `np
 | `smoke` | `curl -sf https://vue-ssr.e-xode.net/` → 200 |
 | `rollback` | ⚠️ no direct lever — `deploy.sh` runs `docker pull …:latest` unpinned. Rolling back means rebuilding an earlier commit via CI. See `e-xode/ops#10`. |
 
-**Release chain:** merge → annotated tag → green pipeline → hand-off to the ops session. Pushing the tag publishes the version to npm, which cannot be undone: a failed release is fixed by a new patch version, never by moving the tag. The project agent never deploys to production and never uses SSH to a host; ops confirms with the owner, deploys and verifies (`e-xode.ops` → `.claude/reference/release-handoff.md`). The publication gate of this repo is unchanged.
+**Release chain:** merge → annotated tag → green pipeline → hand-off to the ops session. Pushing the tag publishes the version to npm, which cannot be undone: a failed release is fixed by a new patch version, never by moving the tag. The project agent never deploys to production and never uses SSH to a host; ops deploys under its standing authorization, without a live owner confirmation, and verifies (`e-xode.ops` → `.claude/reference/release-handoff.md`). The publication gate of this repo is unchanged.
 
 ---
 
