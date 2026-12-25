@@ -91,6 +91,7 @@ describe('shared/analytics.js', () => {
     expect(sent.map((command) => command[0])).toEqual([
       'consent',
       'consent',
+      'set',
       'js',
       'set',
       'config',
@@ -103,7 +104,8 @@ describe('shared/analytics.js', () => {
       analytics_storage: 'denied',
     });
     expect(sent[1].slice(1)).toEqual(['update', { analytics_storage: 'granted' }]);
-    expect(sent[4].slice(1)).toEqual([GA_ID, { send_page_view: false }]);
+    expect(sent[2].slice(1)).toEqual([{ send_page_view: false }]);
+    expect(sent[5].slice(1)).toEqual([GA_ID, { send_page_view: false }]);
     expect(window[DISABLE_FLAG]).toBe(false);
   });
 

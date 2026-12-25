@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.8.1
+
+### Fixed
+
+- **A full page load counted two `page_view` in Google Analytics.** Some properties send their own
+  despite `send_page_view: false` passed to `config`; the option is now also set before the tag
+  starts.
+
 ## 5.8.0
 
 ### Added

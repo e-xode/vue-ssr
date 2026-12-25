@@ -8,6 +8,7 @@ import {
   GA_DISABLE_PREFIX,
   GA_ID_META_NAME,
   GA_ID_PATTERN,
+  GA_TAG_OPTIONS,
   GTAG_SCRIPT_URL,
   QUERY_OR_HASH_PATTERN,
 } from '@/shared/clientConstants';
@@ -62,9 +63,10 @@ function loadTag(gaId) {
   window.gtag = pushToDataLayer;
   window.gtag('consent', 'default', { ...GA_CONSENT_DEFAULTS });
   window.gtag('consent', 'update', { analytics_storage: CONSENT_GRANTED });
+  window.gtag('set', { ...GA_TAG_OPTIONS });
   window.gtag('js', new Date());
   window.gtag('set', initialPageFields());
-  window.gtag('config', gaId, { send_page_view: false });
+  window.gtag('config', gaId, { ...GA_TAG_OPTIONS });
   appendGtagScript(gaId);
 }
 
