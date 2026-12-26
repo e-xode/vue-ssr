@@ -15,7 +15,7 @@ ADD . /app
 WORKDIR /app
 
 RUN mkdir /home/node/.npm-global
-RUN npm install -g npm@12.0.2
+RUN npm install -g npm@12.2.3
 # `npm ci` and not `npm install`: the image must install EXACTLY the tree described by
 # package-lock.json. With `npm install`, resolution was redone inside the semver ranges and froze
 # according to the Docker layer cache, so the lockfile audited by Dependabot and CI was not what
