@@ -1,11 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## 5.8.2
 
 ### Package Updates
 
-- **Dependencies updated within their current major versions.** Vuetify 4.1 to 4.4, Vue Router 5.2 to 5.7,
-  Vue 3.5.48, Vite 8.4.5, vue-i18n 11.5, Express 5.3, nodemailer 10.6 and others, with a refreshed
+- **Dependencies updated within their current major versions.** Vue Router 5.2 to 5.7,
+  Vue 3.5.48, vue-i18n 11.5, Express 5.3, nodemailer 10.6 and others, with a refreshed
   lockfile.
 
 ## 5.8.1
