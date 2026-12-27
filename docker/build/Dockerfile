@@ -44,27 +44,28 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+RUN chown node:node /app
 
 # Only copy what is needed for production
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/server.js ./server.js
-COPY --from=builder /app/src/shared ./src/shared
-COPY --from=builder /app/src/api ./src/api
-COPY --from=builder /app/src/translate ./src/translate
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/package-lock.json ./package-lock.json
-COPY --from=builder /app/public ./public
+COPY --from=builder --chown=node:node /app/dist ./dist
+COPY --from=builder --chown=node:node /app/server.js ./server.js
+COPY --from=builder --chown=node:node /app/src/shared ./src/shared
+COPY --from=builder --chown=node:node /app/src/api ./src/api
+COPY --from=builder --chown=node:node /app/src/translate ./src/translate
+COPY --from=builder --chown=node:node /app/package.json ./package.json
+COPY --from=builder --chown=node:node /app/package-lock.json ./package-lock.json
+COPY --from=builder --chown=node:node /app/public ./public
 COPY ./docker/build/config/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
-RUN npm ci --omit=dev
+# Run as the built-in non-root `node` user (UID/GID 1000), which owns /app from the start: a later
+# `chown -R` would store every file a second time. Runtime writes go to the bind-mounted /app/logs +
+# /app/public, which must be 1000:1000 on the host.
+USER node
+
+# The npm cache is removed in the same layer.
+RUN npm ci --omit=dev && rm -rf /home/node/.npm
 
 EXPOSE $NODE_PORT
-
-# Run as the built-in non-root `node` user (UID/GID 1000). Own /app (app code + node_modules) and
-# /home/node so the process can read/execute everything it needs. Runtime writes go to the
-# bind-mounted /app/logs + /app/public, which must be 1000:1000 on the host.
-RUN chown -R node:node /app /home/node
-USER node
 
 # Container health follows the readiness route: 200 once the server listens, 503 while it starts
 # or shuts down. Node's built-in fetch keeps the image free of curl/wget.

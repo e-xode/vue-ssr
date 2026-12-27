@@ -8,6 +8,12 @@
   Vue 3.5.48, vue-i18n 11.5, Express 5.3, nodemailer 10.6 and others, with a refreshed
   lockfile.
 
+### Docker image
+
+- **The production image is about 0.4 GB smaller** (1.14 GB to 0.72 GB as shown by Docker). Files
+  belong to the `node` user from the start instead of being stored a second time by `chown`, and the
+  npm cache is no longer kept. Ownership at runtime is unchanged.
+
 ## 5.8.1
 
 ### Fixed
