@@ -92,10 +92,12 @@ describe('shared/const.js', () => {
 
     it('rejects a long dot-heavy hostile input quickly', () => {
       const hostile = `a@${'.'.repeat(50000)}!`;
-      const started = performance.now();
+      const before = process.threadCpuUsage();
 
       expect(EMAIL_REGEX.test(hostile)).toBe(false);
-      expect(performance.now() - started).toBeLessThan(200);
+
+      const { user, system } = process.threadCpuUsage(before);
+      expect((user + system) / 1000).toBeLessThan(200);
     });
   });
 

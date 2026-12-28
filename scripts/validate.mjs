@@ -175,9 +175,9 @@ const validateChangedFiles = async () => {
   const digest = await computeDigest(root);
 
   const saved = readSentinel(sentinel);
-  if (saved && saved.digest === digest) {
+  if (saved && !saved.failed && saved.digest === digest) {
     printReport('cached (unchanged since last run)', saved.order || order, saved.results || []);
-    process.exit(saved.failed ? 1 : 0);
+    process.exit(0);
   }
 
   if (order.length === 0) {
@@ -187,18 +187,17 @@ const validateChangedFiles = async () => {
   }
 
   const results = await runStages(serial, parallel, root);
-  const failed = hasFailure(results);
   printReport('changed', order, results);
 
-  if (results.length < order.length) {
+  if (hasFailure(results)) {
     clearSentinel(sentinel);
     process.exit(1);
   }
 
   const finalDigest = await computeDigest(root);
-  writeSentinel(sentinel, stateDir, { digest: finalDigest, order, results, failed });
+  writeSentinel(sentinel, stateDir, { digest: finalDigest, order, results, failed: false });
 
-  process.exit(failed ? 1 : 0);
+  process.exit(0);
 };
 
 const main = changedOnly ? validateChangedFiles : validateEverything;

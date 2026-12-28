@@ -72,6 +72,7 @@ describe('views/Auth/VerifyCodeView.vue resend', () => {
     const pinia = createPinia();
     setActivePinia(pinia);
     useAuthStore().setPendingVerification('jane@example.com', 'signin');
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     wrapper = mount(VerifyCodeView, {
       global: { plugins: [pinia, i18n], components, stubs: { AuthShell: passthrough } },
     });
@@ -79,6 +80,7 @@ describe('views/Auth/VerifyCodeView.vue resend', () => {
 
   afterEach(() => {
     wrapper.unmount();
+    vi.useRealTimers();
   });
 
   it('sends the login purpose with the resend request', async () => {
