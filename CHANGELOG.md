@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.8.3
+
+### Fixed
+
+- **Tests and local checks no longer fail only because the machine is busy.** Tests and hooks get
+  five minutes before they are considered stuck, two tests no longer depend on the wall clock, and
+  `validate --changed` reruns after a failure instead of replaying it from its cache.
+- **The local MongoDB container is given time to start.** Its health check waits longer and probes
+  the address the application connects to.
+
 ## 5.8.2
 
 ### Package Updates

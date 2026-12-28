@@ -14,6 +14,7 @@ const clientTestFiles = [
   '**/__tests__/**/*.{test,spec}.js',
 ];
 const ignoredPaths = ['node_modules', 'dist', '.idea', '.git', '.cache'];
+const hangGuardMs = 5 * 60 * 1000;
 
 export default defineConfig({
   plugins: [vue()],
@@ -36,6 +37,8 @@ export default defineConfig({
     mockReset: true,
     restoreMocks: true,
     reporters: ['default', 'hanging-process'],
+    testTimeout: hangGuardMs,
+    hookTimeout: hangGuardMs,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

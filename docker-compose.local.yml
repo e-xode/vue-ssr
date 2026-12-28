@@ -21,10 +21,11 @@ services:
       - ./docker/dev/mongo/init-scripts:/docker-entrypoint-initdb.d
       - mongo-data:/data/db
     healthcheck:
-      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/${MONGO_DB} --quiet
+      test: echo 'db.runCommand("ping").ok' | mongosh mongo:27017/${MONGO_DB} --quiet
       interval: 10s
-      timeout: 10s
+      timeout: 60s
       retries: 10
+      start_period: 10m
     ports:
       - ${BIND_ADDRESS:-127.0.0.1}:${MONGO_PORT:-27017}:27017
 volumes:
