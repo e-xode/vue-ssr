@@ -15,7 +15,7 @@ import {
   RESET_FAILURES_UNSET,
 } from '#src/shared/security.js';
 import { logEvent } from '#src/shared/logger.js';
-import { readEmail, readString, readTrimmed } from '#src/shared/utils.js';
+import { loggableEmail, readEmail, readString, readTrimmed } from '#src/shared/utils.js';
 
 const INVALID_RESET_ERROR = 'error.auth.invalidResetRequest';
 
@@ -75,7 +75,7 @@ export function setupResetPasswordRoute(app, db) {
           event: 'auth-code-failed',
           userId: user?._id,
           ip,
-          meta: { email, reason: 'reset-password', failure },
+          meta: { email: loggableEmail(email), reason: 'reset-password', failure },
         });
         return res.status(400).json({ error: INVALID_RESET_ERROR });
       }

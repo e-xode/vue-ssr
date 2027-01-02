@@ -20,6 +20,17 @@ export const AVATAR_MIME_EXTENSIONS = {
   'image/webp': '.webp',
 };
 
+export const AVATAR_SIGNATURES = {
+  'image/jpeg': [{ offset: 0, hex: 'ffd8ff' }],
+  'image/png': [{ offset: 0, hex: '89504e470d0a1a0a' }],
+  'image/webp': [
+    { offset: 0, hex: '52494646' },
+    { offset: 8, hex: '57454250' },
+  ],
+};
+
+export const AVATAR_HEADER_BYTES = 12;
+
 export const AVATAR_UPLOAD_ERRORS = {
   LIMIT_FILE_SIZE: { status: 413, error: 'error.avatar.tooLarge' },
   LIMIT_UNEXPECTED_TYPE: { status: 415, error: 'error.avatar.invalidType' },

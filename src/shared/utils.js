@@ -1,4 +1,4 @@
-import { HTML_ESCAPES } from '#src/shared/const.js';
+import { EMAIL_REGEX, HTML_ESCAPES } from '#src/shared/const.js';
 
 export function escapeHtml(text) {
   if (text === null || text === undefined) return '';
@@ -20,6 +20,10 @@ export function readEmail(value) {
   if (text === null) return null;
   const email = text.trim().toLowerCase();
   return email || null;
+}
+
+export function loggableEmail(email) {
+  return EMAIL_REGEX.test(email) ? email : null;
 }
 
 export function escapeRegex(text) {

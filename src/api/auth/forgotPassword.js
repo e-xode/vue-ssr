@@ -8,7 +8,7 @@ import {
   resendWaitSeconds,
 } from '#src/shared/security.js';
 import { logEvent } from '#src/shared/logger.js';
-import { readEmail, readString } from '#src/shared/utils.js';
+import { loggableEmail, readEmail, readString } from '#src/shared/utils.js';
 import { deliverEmail } from '#src/api/emailDelivery.js';
 
 export function setupForgotPasswordRoute(app, db) {
@@ -24,7 +24,11 @@ export function setupForgotPasswordRoute(app, db) {
       const user = await db.collection('users').findOne({ email });
 
       if (!user) {
-        logEvent(db, { event: 'user-forgot-password', ip, meta: { email, found: false } });
+        logEvent(db, {
+          event: 'user-forgot-password',
+          ip,
+          meta: { email: loggableEmail(email), found: false },
+        });
         return res.json({ status: 'sent' });
       }
 

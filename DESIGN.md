@@ -197,7 +197,7 @@ A single rounded language. The default is `12px` (`lg`) on buttons, cards, input
 
 ### Chips and Alerts
 - **Chip:** `12px` radius, neutral by default.
-- **Alert:** tonal variant, `12px` radius; feedback colors only.
+- **Alert:** tonal variant, `12px` radius; feedback color on the tint and icon, ink text.
 
 ### Navigation and Lists
 - **List and navigation rows:** hover is a subtle light-gray background tint, never a lift.
