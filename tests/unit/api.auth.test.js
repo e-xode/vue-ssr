@@ -323,6 +323,23 @@ describe('api/auth verify-code session', () => {
 });
 
 describe('api/auth reset-password', () => {
+  it('leaves a malformed address out of the failure log', async () => {
+    const { db } = buildDb();
+    const routes = mountRoute(setupResetPasswordRoute, db);
+    const req = createReq({
+      body: { email: 'not-an-address', code: '123456', password: 'long-enough-password' },
+    });
+
+    const res = await callRoute(routes, 'POST /api/auth/reset-password', req);
+
+    expect(res.statusCode).toBe(400);
+    expect(db.collection('logs').insertOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        meta: { email: null, reason: 'reset-password', failure: 'unknown-account' },
+      })
+    );
+  });
+
   it('destroys every session of the user once the password is reset', async () => {
     const user = buildResetUser();
     const { db } = buildDb({ user });
@@ -458,6 +475,22 @@ describe('api/auth resend-code', () => {
 });
 
 describe('api/auth forgot-password', () => {
+  it.each([
+    ['a malformed address', 'not-an-address', null],
+    ['a well-formed address', '  User+Tag@Example.COM ', 'user+tag@example.com'],
+  ])('logs %s only when it is usable', async (_, email, logged) => {
+    const { db } = buildDb();
+    const routes = mountRoute(setupForgotPasswordRoute, db);
+    const req = createReq({ body: { email } });
+
+    const res = await callRoute(routes, 'POST /api/auth/forgot-password', req);
+
+    expect(res.body).toEqual({ status: 'sent' });
+    expect(db.collection('logs').insertOne).toHaveBeenCalledWith(
+      expect.objectContaining({ meta: { email: logged, found: false } })
+    );
+  });
+
   it('refuses a blocked IP', async () => {
     const { db } = buildDb({ blockedIp: { ip: '203.0.113.7' } });
     const routes = mountRoute(setupForgotPasswordRoute, db);

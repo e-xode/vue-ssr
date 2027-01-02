@@ -84,7 +84,8 @@ Notes:
 - **reset-password** signs the account out everywhere. **change-password** and
   **verify-email-change** end the other sessions and rotate the current one.
 - **Avatar**: JPEG, PNG or WebP, 2 MB maximum (413 `error.avatar.tooLarge`, 415
-  `error.avatar.invalidType`). Files are stored under `public/uploads/avatars/`.
+  `error.avatar.invalidType`). The content must match the declared type. Files are stored under
+  `public/uploads/avatars/`.
 - A failed email delivery answers 502 `error.emailFailed`.
 
 ## Contact

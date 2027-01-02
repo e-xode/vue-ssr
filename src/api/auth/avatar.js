@@ -5,8 +5,10 @@ import crypto from 'node:crypto';
 import { requireAuth } from '#src/api/middleware.js';
 import { logEvent } from '#src/shared/logger.js';
 import {
+  AVATAR_HEADER_BYTES,
   AVATAR_MAX_BYTES,
   AVATAR_MIME_EXTENSIONS,
+  AVATAR_SIGNATURES,
   AVATAR_UPLOAD_ERRORS,
 } from '#src/shared/const.js';
 
@@ -45,6 +47,52 @@ export function uploadAvatar(req, res, next) {
   });
 }
 
+async function unlinkFile(filePath) {
+  try {
+    await fs.promises.unlink(filePath);
+    return true;
+  } catch (err) {
+    if (err?.code !== 'ENOENT') console.error(err);
+    return false;
+  }
+}
+
+async function readHeaderHex(filePath) {
+  const handle = await fs.promises.open(filePath, 'r');
+  try {
+    const header = Buffer.alloc(AVATAR_HEADER_BYTES);
+    const { bytesRead } = await handle.read(header, 0, AVATAR_HEADER_BYTES, 0);
+    return header.subarray(0, bytesRead).toString('hex');
+  } finally {
+    await handle.close();
+  }
+}
+
+async function hasDeclaredContent({ path: filePath, mimetype }) {
+  const headerHex = await readHeaderHex(filePath);
+  return AVATAR_SIGNATURES[mimetype].every(({ offset, hex }) =>
+    headerHex.startsWith(hex, offset * 2)
+  );
+}
+
+export async function verifyAvatarContent(req, res, next) {
+  if (!req.file) return next();
+
+  let accepted;
+  try {
+    accepted = await hasDeclaredContent(req.file);
+  } catch (err) {
+    console.error('Upload avatar error:', err);
+    await unlinkFile(req.file.path);
+    return res.status(500).json({ error: 'error.server' });
+  }
+  if (accepted) return next();
+
+  await unlinkFile(req.file.path);
+  const { status, error } = AVATAR_UPLOAD_ERRORS.LIMIT_UNEXPECTED_TYPE;
+  res.status(status).json({ error });
+}
+
 export function resolveAvatarPath(avatarUrl) {
   if (typeof avatarUrl !== 'string' || !avatarUrl) return null;
   const avatarRoot = path.resolve(AVATAR_DIR) + path.sep;
@@ -55,17 +103,11 @@ export function resolveAvatarPath(avatarUrl) {
 export async function removeAvatarFile(avatarUrl) {
   const filePath = resolveAvatarPath(avatarUrl);
   if (!filePath) return false;
-  try {
-    await fs.promises.unlink(filePath);
-    return true;
-  } catch (err) {
-    if (err?.code !== 'ENOENT') console.error(err);
-    return false;
-  }
+  return unlinkFile(filePath);
 }
 
 export function setupAvatarRoute(app, db) {
-  app.post('/api/auth/avatar', requireAuth, uploadAvatar, async (req, res) => {
+  app.post('/api/auth/avatar', requireAuth, uploadAvatar, verifyAvatarContent, async (req, res) => {
     try {
       if (!req.file) return res.status(400).json({ error: 'error.validation' });
 

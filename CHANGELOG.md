@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.8.4
+
+### Security
+
+- **An avatar's content must match its declared image type.** Other files are refused with the
+  existing 415 `error.avatar.invalidType` and are not kept.
+- **The password-reset routes no longer write a malformed address to the security log.** The entry
+  is kept without the address, and the answers are unchanged.
+
+### Fixed
+
+- **Alert text is readable in the light theme.** It now uses the main text color; the background
+  tint and the icon keep the status color.
+
 ## 5.8.3
 
 ### Fixed
